@@ -33,7 +33,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   Future<void> _queue = Future<void>.value();
   static const Set<String> _blockedSids = {'34', '35', '36', '37', '38'};
 
-  @override String get name => 'ELM327 Wi-Fi (' + host + ':' + port.toString() + ')';
+  @override String get name => 'ELM327 Wi-Fi ($host:$port)';
   @override bool get isConnected => _socket != null;
   @override bool get supportsKw1281 => false;
   @override bool get supportsVagTp20 => false;
@@ -101,12 +101,12 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     switch (protocol) {
       case BusProtocol.can500k11bit:
         await sendCommand('ATSP6');
-        await sendCommand('ATSH ' + module.canTx);
-        await sendCommand('ATCRA ' + module.canRx);
+        await sendCommand('ATSH ${module.canTx}');
+        await sendCommand('ATCRA ${module.canRx}');
         break;
       case BusProtocol.klineKwp2000:
         await sendCommand('ATSP5');
-        await sendCommand('ATSH ' + module.klineAddr.replaceAll(' ', ''));
+        await sendCommand('ATSH ${module.klineAddr.replaceAll(' ', '')}');
         break;
       case BusProtocol.klineIso9141:
         await sendCommand('ATSP3');
@@ -127,7 +127,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     }
     final sid = compact.substring(0, 2);
     if (_blockedSids.contains(sid)) {
-      throw SecurityException('SID ' + sid + ' заблоковано SafetyGuard.');
+      throw SecurityException('SID $sid заблоковано SafetyGuard.');
     }
   }
 
