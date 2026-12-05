@@ -48,7 +48,7 @@ class AutoVinService {
       'JTD': 'Toyota', 'SB1': 'Toyota', 'WF0': 'Ford', '1FA': 'Ford', 'VF1': 'Renault',
     };
     final wmi = vin.substring(0, 3);
-    return map[wmi] ?? 'Автомобіль (' + wmi + ')';
+    return map[wmi] ?? 'Автомобіль ($wmi)';
   }
 
   int _decodeYear(String vin) {
