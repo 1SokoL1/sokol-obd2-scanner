@@ -95,12 +95,12 @@ class ObdDtcParser {
       final compact = line.replaceAll(RegExp(r'[^0-9A-F]'), '');
       if (compact.isEmpty) continue;
       final index = compact.indexOf(service);
-      if (index >= 0) frames.add(compact.substring(index + service.length));
+      if (index >= 0 && index <= 6) frames.add(compact.substring(index + service.length));
     }
     if (frames.isEmpty) {
       final compact = raw.toUpperCase().replaceAll(RegExp(r'[^0-9A-F]'), '');
       final index = compact.indexOf(service);
-      if (index >= 0) frames.add(compact.substring(index + service.length));
+      if (index >= 0 && index <= 6) frames.add(compact.substring(index + service.length));
     }
     return frames;
   }
