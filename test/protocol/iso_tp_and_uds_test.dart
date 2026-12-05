@@ -25,7 +25,7 @@ void main() {
 
   test('waits through one or more UDS ResponsePending replies', () async {
     final queued = <String>['7F 31 78', '71 01 00'];
-    final handler = UdsPendingResponseHandler();
+    const handler = UdsPendingResponseHandler();
     final result = await handler.resolve(
       initialResponse: '7F 31 78',
       waitForNextResponse: (_) async => queued.removeAt(0),
