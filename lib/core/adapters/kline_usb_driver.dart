@@ -10,7 +10,6 @@ class KLineUsbDriver implements DiagnosticAdapter {
   UsbPort? _port;
   StreamSubscription<Uint8List>? _subscription;
   final List<int> _received = [];
-  final Completer<void> _unused = Completer<void>();
 
   @override
   String get name => 'USB K-Line / KKL (transport foundation)';
