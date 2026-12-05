@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/adapters/diagnostic_adapter.dart';
 import '../../core/services/auto_vin_service.dart';
 import 'live_data_screen.dart';
+import 'dtc_screen.dart';
 
 class FirstRunScreen extends StatefulWidget {
   const FirstRunScreen({super.key});
@@ -106,6 +107,14 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
           )) : null,
           icon: const Icon(Icons.show_chart),
           label: const Text('Відкрити Live Data'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: connected ? () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => DtcScreen(adapter: _adapter!),
+          )) : null,
+          icon: const Icon(Icons.warning_amber_outlined),
+          label: const Text('Зчитати помилки DTC'),
         ),
         OutlinedButton(
           onPressed: () => Navigator.of(context).pushNamed('/terminal'),
