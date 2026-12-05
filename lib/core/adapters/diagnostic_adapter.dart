@@ -110,7 +110,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
         break;
       case BusProtocol.klineIso9141:
         await sendCommand('ATSP3');
-        await sendCommand('ATSH ' + module.klineAddr.replaceAll(' ', ''));
+        await sendCommand('ATSH ${module.klineAddr.replaceAll(' ', '')}');
         break;
       case BusProtocol.auto:
         await sendCommand('ATSP0');
@@ -141,7 +141,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
       final pending = Completer<String>();
       _pending = pending;
       _buffer.clear();
-      socket.write(command.trim() + '\r');
+      socket.write(`${command.trim()}\r`);
       await socket.flush();
       try {
         final response = await pending.future.timeout(timeout);
