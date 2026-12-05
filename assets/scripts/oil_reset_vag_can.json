@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "oil_reset_vag_can",
+  "title": "Скидання сервісного інтервалу (Oil Reset)",
+  "category": "ТО та сервіс",
+  "enabled": false,
+  "verified": false,
+  "compatibility": {
+    "supported_makes": [
+      "VW",
+      "AUDI",
+      "SKODA",
+      "SEAT"
+    ],
+    "min_year": 2008,
+    "max_year": 2024,
+    "required_ecu_part_prefixes": []
+  },
+  "target_ecu": {
+    "name": "Instrument Cluster (17)",
+    "bus_type": "CAN_500K_11BIT",
+    "tx_header": null,
+    "rx_filter": null
+  },
+  "riskLevel": "medium",
+  "steps": [
+    {
+      "type": "instruction",
+      "text": "Сценарій є демонстраційним шаблоном. Команди та адреси для конкретного блока ще не перевірені."
+    }
+  ]
+}
