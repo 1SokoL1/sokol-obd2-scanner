@@ -5,13 +5,13 @@ import 'uds_pending_response_handler.dart';
 
 /// Executes reviewed JSON diagnostic procedures; vehicle commands stay in assets.
 class ScriptRunner {
-  ScriptRunner({required this.sendCommand, required this.configureBus, required this.showInstruction, required this.confirmAction, required this.onProgress, required this.waitForNextResponse, this.validator = const CompatibilityValidator()});
+  ScriptRunner({required this.sendCommand, required this.configureBus, required this.showInstruction, required this.confirmAction, required this.onProgress, this.waitForNextResponse, this.validator = const CompatibilityValidator()});
   final Future<String> Function(String command) sendCommand;
   final Future<void> Function(Map<String, dynamic> targetEcu) configureBus;
   final Future<void> Function(String text) showInstruction;
   final Future<bool> Function(String text) confirmAction;
   final void Function(String message) onProgress;
-  final Future<String> Function(Duration timeout) waitForNextResponse;
+  final Future<String> Function(Duration timeout)? waitForNextResponse;
   final CompatibilityValidator validator;
 
   Future<Map<String, dynamic>> load(String assetPath) async {
@@ -64,9 +64,13 @@ class ScriptRunner {
           if (command is! String || !_isAllowedCommand(command)) throw const FormatException('Команда відсутня або має недозволений формат.');
           var response = await sendCommand(command);
           if (RegExp(r'^\s*7F\s*[0-9A-Fa-f]{2}\s*78').hasMatch(response)) {
+            final waitForNext = waitForNextResponse;
+            if (waitForNext == null) {
+              throw StateError('Транспорт не підтримує отримання відкладеної відповіді після 7F xx 78.');
+            }
             response = await const UdsPendingResponseHandler().resolve(
               initialResponse: response,
-              waitForNextResponse: waitForNextResponse,
+              waitForNextResponse: waitForNext,
             );
           }
           final expected = rawStep['expectPrefix'];
