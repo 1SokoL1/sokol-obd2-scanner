@@ -5,7 +5,7 @@ import 'uds_pending_response_handler.dart';
 
 /// Executes reviewed JSON diagnostic procedures; vehicle commands stay in assets.
 class ScriptRunner {
-  ScriptRunner({required this.sendCommand, required this.configureBus, required this.showInstruction, required this.confirmAction, required this.onProgress, this.waitForNextResponse, this.validator = const CompatibilityValidator()});
+  ScriptRunner({required this.sendCommand, required this.configureBus, required this.showInstruction, required this.confirmAction, required this.onProgress, required this.waitForNextResponse, this.validator = const CompatibilityValidator()});
   final Future<String> Function(String command) sendCommand;
   final Future<void> Function(Map<String, dynamic> targetEcu) configureBus;
   final Future<void> Function(String text) showInstruction;
