@@ -31,6 +31,7 @@ class J2534BridgeDriver implements DiagnosticAdapter {
     final socket = await Socket.connect(bridgeHost, bridgePort, timeout: const Duration(seconds: 5));
     _socket = socket;
     _subscription = socket
+        .cast<List<int>>()
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen((line) {
@@ -67,7 +68,7 @@ class J2534BridgeDriver implements DiagnosticAdapter {
   Future<double> readBatteryVoltage() async {
     final decoded = jsonDecode(await sendCommand(jsonEncode({'api': 'PassThruIoctl', 'ioctl': 'READ_VBATT'})));
     if (decoded is! Map || decoded['vbatt_mv'] is! num) {
-      throw FormatException('Bridge повернув некоректну напругу АКБ.');
+      throw const FormatException('Bridge повернув некоректну напругу АКБ.');
     }
     return (decoded['vbatt_mv'] as num).toDouble() / 1000.0;
   }
