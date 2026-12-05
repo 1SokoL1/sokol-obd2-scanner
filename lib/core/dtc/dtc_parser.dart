@@ -90,7 +90,7 @@ class ObdDtcParser {
   }
 
   static String _cleanResponse(String raw) =>
-      raw.toUpperCase().replaceAll(RegExp(r'\\s+|>'), '');
+      raw.toUpperCase().replaceAll(RegExp(r'\s+|>'), '');
 
   static String? _findError(String cleaned) {
     for (final token in _errorTokens) {
@@ -102,7 +102,7 @@ class ObdDtcParser {
   /// Extracts payloads after a positive service byte, ignoring K-Line headers.
   static List<String> _extractModeFrames(String raw, String service) {
     final frames = <String>[];
-    for (final line in raw.toUpperCase().split(RegExp(r'[\\r\\n]+'))) {
+    for (final line in raw.toUpperCase().split(RegExp(r'[\r\n]+'))) {
       final compact = line.replaceAll(RegExp(r'[^0-9A-F]'), '');
       if (compact.isEmpty) continue;
       final index = compact.indexOf(service);
