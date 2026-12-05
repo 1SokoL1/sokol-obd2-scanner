@@ -31,10 +31,13 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   final StringBuffer _buffer = StringBuffer();
   Completer<String>? _pending;
   Future<void> _queue = Future<void>.value();
+  bool _isOutOfSync = false;
+  bool _disposed = false;
+
   static const Set<String> _blockedSids = {'34', '35', '36', '37', '38'};
 
   @override String get name => 'ELM327 Wi-Fi ($host:$port)';
-  @override bool get isConnected => _socket != null;
+  @override bool get isConnected => _socket != null && !_disposed;
   @override bool get supportsKw1281 => false;
   @override bool get supportsVagTp20 => false;
   @override bool get supportsIsoTpLarge => false;
@@ -42,51 +45,135 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   @override
   Future<void> connect() async {
     if (isConnected) return;
+    _disposed = false;
+    await _openSocket();
+    try {
+      await _initializeAdapter();
+      _isOutOfSync = false;
+    } catch (_) {
+      await _closeSocket();
+      rethrow;
+    }
+  }
+
+  Future<void> _openSocket() async {
     final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 7));
     _socket = socket;
-    _subscription = socket.listen(_onData, onError: (Object e) {
-      _failPending(e);
-      _socket = null;
-    }, onDone: () {
-      _failPending(StateError('Адаптер закрив з’єднання.'));
-      _socket = null;
-    }, cancelOnError: true);
-    try {
-      for (final cmd in ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP0']) {
-        await sendCommand(cmd, timeout: const Duration(seconds: 8));
-      }
-    } catch (_) {
-      await disconnect();
-      rethrow;
+    _subscription = socket.listen(
+      _onData,
+      onError: (Object error, StackTrace stack) {
+        _failPending(error, stack);
+        _socket = null;
+      },
+      onDone: () {
+        _failPending(StateError('Адаптер закрив з’єднання.'));
+        _socket = null;
+      },
+      cancelOnError: true,
+    );
+  }
+
+  Future<void> _initializeAdapter() async {
+    for (final command in ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP0']) {
+      await _exchangeRaw(command, const Duration(seconds: 8));
     }
   }
 
   void _onData(List<int> bytes) {
     _buffer.write(ascii.decode(bytes, allowInvalid: true));
-    final text = _buffer.toString();
-    final index = text.indexOf('>');
-    if (index < 0) return;
-    final response = text.substring(0, index).trim();
-    final rest = text.substring(index + 1);
-    _buffer..clear()..write(rest);
-    final pending = _pending;
-    if (pending != null && !pending.isCompleted) pending.complete(response);
+    var received = _buffer.toString();
+    var promptIndex = received.indexOf('>');
+    while (promptIndex >= 0) {
+      final response = received.substring(0, promptIndex).trim();
+      received = received.substring(promptIndex + 1);
+      final pending = _pending;
+      if (pending != null && !pending.isCompleted) pending.complete(response);
+      promptIndex = received.indexOf('>');
+    }
+    _buffer..clear()..write(received);
   }
 
-  void _failPending(Object error) {
+  void _failPending(Object error, [StackTrace? stack]) {
     final pending = _pending;
-    if (pending != null && !pending.isCompleted) pending.completeError(error);
+    if (pending != null && !pending.isCompleted) pending.completeError(error, stack);
     _pending = null;
   }
 
-  @override
-  Future<void> disconnect() async {
-    _failPending(StateError('З’єднання розірвано.'));
+  Future<String> _exchangeRaw(String command, Duration timeout) async {
+    final socket = _socket;
+    if (socket == null) throw StateError('Адаптер не підключено.');
+    if (_pending != null) throw StateError('Попередня команда ще очікує відповідь.');
+    _buffer.clear();
+    final pending = Completer<String>();
+    _pending = pending;
+    try {
+      socket.add(ascii.encode(command.isEmpty ? '\r' : '$command\r'));
+      await socket.flush();
+      return await pending.future.timeout(timeout);
+    } on TimeoutException {
+      _isOutOfSync = true;
+      _buffer.clear();
+      rethrow;
+    } catch (_) {
+      _isOutOfSync = true;
+      rethrow;
+    } finally {
+      if (identical(_pending, pending)) _pending = null;
+    }
+  }
+
+  Future<void> _resync() async {
+    // Two prompt drains reduce the chance that a late prompt from the timed-out
+    // transaction is mistaken for the response to the next diagnostic command.
+    _buffer.clear();
+    await _exchangeRaw('', const Duration(milliseconds: 750));
+    await _exchangeRaw('', const Duration(milliseconds: 750));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (_buffer.isNotEmpty) {
+      _buffer.clear();
+      throw StateError('Після Drain залишилися зайві байти.');
+    }
+    _isOutOfSync = false;
+  }
+
+  Future<void> _reconnectAndInitialize() async {
+    await _closeSocket();
+    await _openSocket();
+    await _initializeAdapter();
+    _buffer.clear();
+    _isOutOfSync = false;
+  }
+
+  Future<void> _recoverSynchronization() async {
+    if (!_isOutOfSync) return;
+    try {
+      await _resync();
+    } catch (_) {
+      try {
+        await _reconnectAndInitialize();
+      } catch (error) {
+        await _closeSocket();
+        _isOutOfSync = true;
+        throw StateError('Не вдалося відновити зв’язок з ELM327 після Drain та Reconnect: ' + error.toString());
+      }
+    }
+  }
+
+  Future<void> _closeSocket() async {
+    _failPending(StateError('З’єднання з адаптером перезапущено.'));
     await _subscription?.cancel();
     _subscription = null;
     final socket = _socket;
     _socket = null;
     await socket?.close();
+    _buffer.clear();
+  }
+
+  @override
+  Future<void> disconnect() async {
+    _disposed = true;
+    await _closeSocket();
+    _isOutOfSync = false;
   }
 
   @override
@@ -101,16 +188,16 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     switch (protocol) {
       case BusProtocol.can500k11bit:
         await sendCommand('ATSP6');
-        await sendCommand('ATSH ${module.canTx}');
-        await sendCommand('ATCRA ${module.canRx}');
+        await sendCommand('ATSH ' + module.canTx);
+        await sendCommand('ATCRA ' + module.canRx);
         break;
       case BusProtocol.klineKwp2000:
         await sendCommand('ATSP5');
-        await sendCommand('ATSH ${module.klineAddr.replaceAll(' ', '')}');
+        await sendCommand('ATSH ' + module.klineAddr.replaceAll(' ', ''));
         break;
       case BusProtocol.klineIso9141:
         await sendCommand('ATSP3');
-        await sendCommand('ATSH ${module.klineAddr.replaceAll(' ', '')}');
+        await sendCommand('ATSH ' + module.klineAddr.replaceAll(' ', ''));
         break;
       case BusProtocol.auto:
         await sendCommand('ATSP0');
@@ -125,38 +212,26 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     if (compact.length < 2 || !RegExp(r'^[0-9A-F]+$').hasMatch(compact)) {
       throw const FormatException('Команда має бути HEX або AT-командою.');
     }
-    final sid = compact.substring(0, 2);
-    if (_blockedSids.contains(sid)) {
-      throw SecurityException('SID $sid заблоковано SafetyGuard.');
+    if (_blockedSids.contains(compact.substring(0, 2))) {
+      throw SecurityException('SID ' + compact.substring(0, 2) + ' заблоковано SafetyGuard.');
     }
   }
 
   @override
   Future<String> sendCommand(String command, {Duration timeout = const Duration(seconds: 4)}) {
     _checkSafety(command);
-    final result = Completer<String>();
     final task = _queue.then((_) async {
-      final socket = _socket;
-      if (socket == null) throw StateError('Адаптер не підключено.');
-      final pending = Completer<String>();
-      _pending = pending;
-      _buffer.clear();
-      socket.write('${command.trim()}\r');
-      await socket.flush();
+      if (!isConnected) throw StateError('Адаптер не підключено.');
+      await _recoverSynchronization();
       try {
-        final response = await pending.future.timeout(timeout);
-        if (!result.isCompleted) result.complete(response);
-      } catch (error, stack) {
-        if (!result.isCompleted) result.completeError(error, stack);
+        return await _exchangeRaw(command.trim(), timeout);
+      } on TimeoutException {
+        _isOutOfSync = true;
         rethrow;
-      } finally {
-        if (identical(_pending, pending)) _pending = null;
       }
     });
-    _queue = task.then<void>((_) {}, onError: (Object error, StackTrace stack) {
-      if (!result.isCompleted) result.completeError(error, stack);
-    });
-    return result.future;
+    _queue = task.then<void>((_) {}, onError: (Object error, StackTrace stack) {});
+    return task;
   }
 }
 

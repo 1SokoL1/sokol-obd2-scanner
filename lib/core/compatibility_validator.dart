@@ -24,12 +24,12 @@ class CompatibilityValidator {
     if (year is! int) return const CompatibilityResult(false, 'Рік випуску не визначено.');
     final makes = compatibility['supported_makes'];
     if (makes is List && makes.isNotEmpty && !makes.contains(make)) {
-      return CompatibilityResult(false, 'Марка $make не підтримується цим сценарієм.');
+      return CompatibilityResult(false, 'Марка ' + make + ' не підтримується цим сценарієм.');
     }
     final minYear = compatibility['min_year'];
     final maxYear = compatibility['max_year'];
     if (minYear is int && year < minYear || maxYear is int && year > maxYear) {
-      return CompatibilityResult(false, 'Рік $year поза підтримуваним діапазоном.');
+      return CompatibilityResult(false, 'Рік ' + year.toString() + ' поза підтримуваним діапазоном.');
     }
     final prefixes = compatibility['required_ecu_part_prefixes'];
     if (prefixes is List && prefixes.isNotEmpty) {
@@ -50,9 +50,16 @@ class CompatibilityValidator {
     if (vehicleProfiles is! List || profileId is! String || !vehicleProfiles.contains(profileId)) {
       return const CompatibilityResult(false, 'Точний профіль автомобіля не підтверджений.');
     }
-    final target = script['target_ecu'];
-    if (target is Map && (target['tx_header'] == null || target['bus_type'] == null)) {
-      return const CompatibilityResult(false, 'Адресація та тип шини ECU не налаштовані.');
+
+    // Accept both the target_ecu schema and legacy ecu schema, but fail closed
+    // unless request/response addressing and bus protocol are explicitly set.
+    final target = script['target_ecu'] ?? script['ecu'];
+    if (target is! Map) return const CompatibilityResult(false, 'Цільовий ECU не визначено.');
+    final tx = target['tx_header'] ?? target['requestAddress'];
+    final rx = target['rx_header'] ?? target['responseAddress'];
+    final bus = target['bus_type'] ?? target['protocol'];
+    if (tx == null || rx == null || bus == null) {
+      return const CompatibilityResult(false, 'Адресація та тип шини ECU не підтверджені.');
     }
     return const CompatibilityResult(true, 'Сумісність підтверджена за наявними метаданими.');
   }
