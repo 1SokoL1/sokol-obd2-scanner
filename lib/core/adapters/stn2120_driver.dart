@@ -11,7 +11,7 @@ class Stn2120Driver extends Elm327WifiDriver {
   String get name => 'STN / vLinker / OBDLink ($host:$port)';
 
   @override
-  bool get supportsVagTp20 => _verifiedStn;
+  bool get supportsVagTp20 => false; // TP 2.0 handshake not implemented/verified yet
 
   @override
   bool get supportsIsoTpLarge => _verifiedStn;
