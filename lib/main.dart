@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'ui/screens/first_run_screen.dart';
 
 void main() => runApp(const SokolApp());
 
@@ -17,7 +18,8 @@ class SokolApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF176B52)),
           useMaterial3: true,
         ),
-        home: const TerminalScreen(),
+        routes: {'/terminal': (_) => const TerminalScreen()},
+        home: const FirstRunScreen(),
       );
 }
 
