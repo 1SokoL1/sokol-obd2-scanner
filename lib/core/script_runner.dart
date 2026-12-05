@@ -1,15 +1,17 @@
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'compatibility_validator.dart';
+import 'uds_pending_response_handler.dart';
 
 /// Executes reviewed JSON diagnostic procedures; vehicle commands stay in assets.
 class ScriptRunner {
-  ScriptRunner({required this.sendCommand, required this.configureBus, required this.showInstruction, required this.confirmAction, required this.onProgress, this.validator = const CompatibilityValidator()});
+  ScriptRunner({required this.sendCommand, required this.configureBus, required this.showInstruction, required this.confirmAction, required this.onProgress, this.waitForNextResponse, this.validator = const CompatibilityValidator()});
   final Future<String> Function(String command) sendCommand;
   final Future<void> Function(Map<String, dynamic> targetEcu) configureBus;
   final Future<void> Function(String text) showInstruction;
   final Future<bool> Function(String text) confirmAction;
   final void Function(String message) onProgress;
+  final Future<String> Function(Duration timeout) waitForNextResponse;
   final CompatibilityValidator validator;
 
   Future<Map<String, dynamic>> load(String assetPath) async {
@@ -60,7 +62,13 @@ class ScriptRunner {
         case 'command':
           final command = rawStep['command'];
           if (command is! String || !_isAllowedCommand(command)) throw const FormatException('Команда відсутня або має недозволений формат.');
-          final response = await sendCommand(command);
+          var response = await sendCommand(command);
+          if (RegExp(r'^\\s*7F\\s*[0-9A-Fa-f]{2}\\s*78').hasMatch(response)) {
+            response = await const UdsPendingResponseHandler().resolve(
+              initialResponse: response,
+              waitForNextResponse: waitForNextResponse,
+            );
+          }
           final expected = rawStep['expectPrefix'];
           if (expected is String && !response.replaceAll(' ', '').toUpperCase().startsWith(expected.replaceAll(' ', '').toUpperCase())) {
             throw StateError('Несподівана відповідь на $command. Очікувалося "$expected", отримано "$response".');
