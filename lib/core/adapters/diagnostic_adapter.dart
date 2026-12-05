@@ -14,6 +14,7 @@ abstract class DiagnosticAdapter {
   bool get isConnected;
   bool get supportsKw1281;
   bool get supportsVagTp20;
+  bool get supportsIsoTpLarge;
   Future<void> connect();
   Future<void> disconnect();
   Future<double> readBatteryVoltage();
@@ -36,6 +37,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   @override bool get isConnected => _socket != null;
   @override bool get supportsKw1281 => false;
   @override bool get supportsVagTp20 => false;
+  @override bool get supportsIsoTpLarge => false;
 
   @override
   Future<void> connect() async {
