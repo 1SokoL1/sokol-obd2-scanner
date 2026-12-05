@@ -41,15 +41,23 @@ void main() {
 
   group('ObdDtcParser Mode 07', () {
     test('NO DATA is a successful empty pending-code response', () {
-      final result = ObdDtcParser.parseMode07Response('NO DATA\\r\\n>');
+      final result = ObdDtcParser.parseMode07Response('NO DATA\r\n>');
       expect(result.isSuccess, isTrue);
       expect(result.codes, isEmpty);
     });
 
-    test('parses pending codes', () {
-      final result = ObdDtcParser.parseMode07Response('47 01 02\\r\\n>');
+    test('parses pending codes with real CRLF terminators', () {
+      final result = ObdDtcParser.parseMode07Response('47 01 02\r\n>');
       expect(result.isSuccess, isTrue);
       expect(result.codes, ['P0102']);
+    });
+
+    test('parses pending codes from multiple ECU lines', () {
+      final result = ObdDtcParser.parseMode07Response(
+        '48 6B 10 47 01 02\r\n48 6B 11 47 04 20\r\n>',
+      );
+      expect(result.isSuccess, isTrue);
+      expect(result.codes, ['P0102', 'P0420']);
     });
   });
 

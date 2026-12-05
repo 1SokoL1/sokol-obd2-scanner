@@ -28,8 +28,10 @@ class ScriptRunner {
     final compatibility = validator.validate(vehicle: vehicleProfile, script: script);
     if (!compatibility.compatible) throw StateError('Запуск $id заблоковано: ${compatibility.reason}');
 
-    final target = script['target_ecu'];
-    if (target is! Map<String, dynamic>) throw StateError('Для сценарію $id не визначено цільовий ECU.');
+    // Accept the legacy ecu key while scripts migrate to target_ecu.
+    final rawTarget = script['target_ecu'] ?? script['ecu'];
+    if (rawTarget is! Map) throw StateError('Для сценарію $id не визначено цільовий ECU.');
+    final target = Map<String, dynamic>.from(rawTarget);
     await configureBus(target);
 
     final preconditions = script['preconditions'];

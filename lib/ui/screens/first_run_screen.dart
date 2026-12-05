@@ -3,6 +3,7 @@ import '../../core/adapters/diagnostic_adapter.dart';
 import '../../core/services/auto_vin_service.dart';
 import 'live_data_screen.dart';
 import 'dtc_screen.dart';
+import 'terminal_screen.dart';
 
 class FirstRunScreen extends StatefulWidget {
   const FirstRunScreen({super.key});
@@ -96,7 +97,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
               _info('VIN', vehicle.vin.isEmpty ? 'Не прочитано' : vehicle.vin),
               _info('Марка', vehicle.make),
               _info('Модельний рік', vehicle.year == 0 ? 'Не визначено' : vehicle.year.toString()),
-              _info('Напруга АКБ', vehicle.batteryVoltage == 0 ? 'Не отримано' : '${vehicle.batteryVoltage.toStringAsFixed(1)} В'),
+              _info('Напруга АКБ', vehicle.batteryVoltage == 0 ? 'Не отримано' : ${vehicle.batteryVoltage.toStringAsFixed(1)} В),
             ],
           ]),
         )),
@@ -117,7 +118,9 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
           label: const Text('Зчитати помилки DTC'),
         ),
         OutlinedButton(
-          onPressed: () => Navigator.of(context).pushNamed('/terminal'),
+          onPressed: connected ? () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => TerminalScreen(adapter: _adapter!),
+          )) : null,
           child: const Text('Відкрити діагностичний термінал'),
         ),
         const SizedBox(height: 8),
