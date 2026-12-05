@@ -67,3 +67,12 @@
 ## JSON Script Runner
 
 Почато архітектуру data-driven сервісних процедур: `lib/core/script_runner.dart` виконує кроки з JSON, а окремі сценарії зберігаються в `assets/scripts/`. Додано 15 вимкнених шаблонів; вони не містять неперевірених команд або адрес ECU. Перед запуском потрібні `enabled=true`, `verified=true`, точний `vehicleProfiles`, підтверджений `protocol` та адреси ECU. Деталі: [docs/SCRIPT_RUNNER_ARCHITECTURE.md](docs/SCRIPT_RUNNER_ARCHITECTURE.md).
+
+## ISO-TP та довгі UDS-відповіді
+
+- `lib/core/iso_tp_reassembler.dart` — складання ISO-TP Single/First/Consecutive Frames із контролем довжини та sequence number.
+- `lib/core/uds_pending_response_handler.dart` — очікування фінальної відповіді після `7F xx 78` без повторного надсилання запиту.
+- `assets/scripts/catalog.json` — індекс 15 окремих JSON-шаблонів у `assets/scripts/`.
+- `flutter test` — запуск тестів протоколу.
+
+Ці компоненти є протокольним каркасом. Для реального ELM327 потрібно під'єднати сирі CAN-фрейми або підтверджений режим автоматичної ISO-TP обробки адаптера та реалізувати канал отримання відкладених відповідей після ELM prompt. Не всі ELM327-клони це підтримують.
