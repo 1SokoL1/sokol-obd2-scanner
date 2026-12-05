@@ -1,4 +1,4 @@
-/// OBD-II Mode 03/04 response parser for ELM327 adapters.
+/// OBD-II Mode 03/07/04 response parser for ELM327 adapters.
 class DtcParseResult {
   const DtcParseResult({
     this.codes = const [],
@@ -17,7 +17,18 @@ class ObdDtcParser {
   ];
 
   /// Parses stored DTCs returned by OBD-II Mode 03 (positive response 43).
-  static DtcParseResult parseMode03Response(String rawResponse) {
+  static DtcParseResult parseMode03Response(String rawResponse) =>
+      _parseModeResponse(rawResponse, '43', '03');
+
+  /// Parses pending DTCs returned by OBD-II Mode 07 (positive response 47).
+  static DtcParseResult parseMode07Response(String rawResponse) =>
+      _parseModeResponse(rawResponse, '47', '07');
+
+  static DtcParseResult _parseModeResponse(
+    String rawResponse,
+    String positiveService,
+    String requestedMode,
+  ) {
     final cleaned = _cleanResponse(rawResponse);
     if (cleaned.isEmpty || cleaned.contains('NODATA')) {
       return const DtcParseResult();
@@ -30,11 +41,11 @@ class ObdDtcParser {
       );
     }
 
-    final frames = _extractModeFrames(rawResponse, '43');
+    final frames = _extractModeFrames(rawResponse, positiveService);
     if (frames.isEmpty) {
       return DtcParseResult(
         isSuccess: false,
-        errorMessage: 'Не знайдено позитивної відповіді 43 на команду 03: $rawResponse',
+        errorMessage: 'Не знайдено позитивної відповіді $positiveService на команду $requestedMode: $rawResponse',
       );
     }
 
@@ -79,7 +90,7 @@ class ObdDtcParser {
   }
 
   static String _cleanResponse(String raw) =>
-      raw.toUpperCase().replaceAll(RegExp(r'\s+|>'), '');
+      raw.toUpperCase().replaceAll(RegExp(r'\\s+|>'), '');
 
   static String? _findError(String cleaned) {
     for (final token in _errorTokens) {
@@ -91,7 +102,7 @@ class ObdDtcParser {
   /// Extracts payloads after a positive service byte, ignoring K-Line headers.
   static List<String> _extractModeFrames(String raw, String service) {
     final frames = <String>[];
-    for (final line in raw.toUpperCase().split(RegExp(r'[\r\n]+'))) {
+    for (final line in raw.toUpperCase().split(RegExp(r'[\\r\\n]+'))) {
       final compact = line.replaceAll(RegExp(r'[^0-9A-F]'), '');
       if (compact.isEmpty) continue;
       final index = compact.indexOf(service);
