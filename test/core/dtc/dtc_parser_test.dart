@@ -39,6 +39,20 @@ void main() {
     });
   });
 
+  group('ObdDtcParser Mode 07', () {
+    test('NO DATA is a successful empty pending-code response', () {
+      final result = ObdDtcParser.parseMode07Response('NO DATA\\r\\n>');
+      expect(result.isSuccess, isTrue);
+      expect(result.codes, isEmpty);
+    });
+
+    test('parses pending codes', () {
+      final result = ObdDtcParser.parseMode07Response('47 01 02\\r\\n>');
+      expect(result.isSuccess, isTrue);
+      expect(result.codes, ['P0102']);
+    });
+  });
+
   group('ObdDtcParser Mode 04', () {
     test('accepts positive response 44', () {
       expect(ObdDtcParser.parseMode04Response('44\r\n>'), isTrue);
