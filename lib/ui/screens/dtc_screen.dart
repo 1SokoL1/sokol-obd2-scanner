@@ -111,6 +111,30 @@ class _DtcScreenState extends State<DtcScreen> {
                     'Mode 03 — підтверджені помилки; Mode 07 — очікувані помилки. '
                     'Підтримка Mode 07 залежить від ECU.',
                   ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        widget.adapter.isConnected ? Icons.wifi : Icons.wifi_off,
+                        size: 18,
+                        color: widget.adapter.isConnected
+                            ? Colors.green
+                            : Theme.of(context).colorScheme.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        widget.adapter.isConnected
+                            ? 'ELM327: підключено'
+                            : 'ELM327: немає з’єднання',
+                        style: TextStyle(
+                          color: widget.adapter.isConnected
+                              ? Colors.green
+                              : Theme.of(context).colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _scanning || !widget.adapter.isConnected ? null : _scan,
