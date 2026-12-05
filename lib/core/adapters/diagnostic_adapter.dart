@@ -141,7 +141,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
       final pending = Completer<String>();
       _pending = pending;
       _buffer.clear();
-      socket.write(`${command.trim()}\r`);
+      socket.write('${command.trim()}\r');
       await socket.flush();
       try {
         final response = await pending.future.timeout(timeout);
