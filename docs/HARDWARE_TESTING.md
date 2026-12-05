@@ -36,6 +36,14 @@ The test sends commands sequentially, waiting for the ELM prompt `>` after each:
 
 For a valid Mode 01 PID 0C response, the payload contains `41 0C A B`; RPM is `((A * 256) + B) / 4`. Example: `41 0C 0B B8` gives 750 RPM.
 
+## 6. iPhone Wi-Fi setup and iOS local-network permission
+
+1. Join the adapter's Wi-Fi network (currently observed SSID: `WIFLOBDII`). A Wi-Fi network without internet can still carry local TCP traffic to the adapter. A request to `192.168.0.10` should use the local Wi-Fi route; cellular data is not normally used for that private-subnet destination.
+2. First leave IPv4 configuration on **Automatic (DHCP)**. If the adapter does not provide a usable address, try manual IPv4 settings on the iPhone: IP address `192.168.0.11`, subnet mask `255.255.255.0`, Router left blank. Use this only if those values match the adapter's actual subnet and do not conflict with another device.
+3. In the iOS app's `ios/Runner/Info.plist`, add a clear `NSLocalNetworkUsageDescription` explaining that SOKOL connects to the user's OBD-II adapter over the local Wi-Fi network. Without the local-network privacy declaration/permission, iOS may block or prompt for access to local devices. The app should handle a denied permission with a useful explanation.
+4. No Bonjour service declaration is needed for a direct TCP connection to a known IP address unless the app later uses Bonjour discovery.
+5. If connection fails, verify the iPhone's assigned IP, subnet, adapter IP/port, local-network permission, and that the phone remains connected to the adapter's Wi-Fi. Do not assume that disabling cellular data is the required fix.
+
 ## 5. Safety and interpretation
 
 - For the RPM request, ignition must be on and the engine running. Do not attempt to operate the phone while driving.
