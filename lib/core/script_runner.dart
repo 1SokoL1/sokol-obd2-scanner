@@ -24,6 +24,17 @@ class ScriptRunner {
     if (script['verified'] != true) throw StateError('Сценарій $id не пройшов технічну перевірку.');
     final profiles = script['vehicleProfiles'];
     if (profiles is! List || !profiles.contains(vehicleProfile)) throw StateError('Сценарій $id не підтверджений для $vehicleProfile.');
+    final protocol = script['protocol'];
+    final ecu = script['ecu'];
+    if (protocol is! String || protocol.isEmpty || ecu is! Map || ecu['requestAddress'] == null || ecu['responseAddress'] == null) {
+      throw StateError('Для сценарію $id не задані перевірені протокол та адреси ECU.');
+    }
+    final preconditions = script['preconditions'];
+    if (preconditions is List) {
+      for (final condition in preconditions.whereType<String>()) {
+        await showInstruction(condition);
+      }
+    }
     final steps = script['steps'];
     if (steps is! List) throw const FormatException('Поле steps має бути масивом.');
     final risk = script['riskLevel'] as String? ?? 'high';
@@ -73,7 +84,7 @@ class ScriptRunner {
 
   bool _isAllowedCommand(String command) {
     final normalized = command.trim().toUpperCase();
-    if (normalized.isEmpty || normalized.contains(RegExp(r'[\\r\\n>]'))) return false;
+    if (normalized.isEmpty || normalized.contains(RegExp(r'[\r\n>]'))) return false;
     return RegExp(r'^(AT[A-Z0-9]+(?: [A-Z0-9]+)*|[0-9A-F ]+)$').hasMatch(normalized);
   }
 }
