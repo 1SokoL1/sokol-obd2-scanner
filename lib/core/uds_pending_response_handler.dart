@@ -1,6 +1,6 @@
 import 'dart:async';
 
-/// Handles UDS negative response 7F <SID> 78 (ResponsePending).
+/// Handles UDS negative response `7F <SID> 78` (ResponsePending).
 /// The transport must provide subsequent ECU responses without resending the request.
 class UdsPendingResponseHandler {
   const UdsPendingResponseHandler({this.maxWait = const Duration(seconds: 60)});
