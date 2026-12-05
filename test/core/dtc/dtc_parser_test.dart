@@ -4,22 +4,22 @@ import 'package:sokol_obd2_scanner/core/dtc/dtc_parser.dart';
 void main() {
   group('ObdDtcParser Mode 03', () {
     test('parses standard codes and ignores empty slots', () {
-      const raw = '43 01 02 11 28 00 00\\r\\n>';
+      const raw = '43 01 02 11 28 00 00\r\n>';
       final result = ObdDtcParser.parseMode03Response(raw);
       expect(result.isSuccess, isTrue);
       expect(result.codes, ['P0102', 'P1128']);
     });
 
     test('parses K-Line header and trailing checksum', () {
-      const raw = 'BUS INIT: ...OK\\r\\n48 6B 10 43 03 00 04 20 00 00 8A\\r\\n>';
+      const raw = 'BUS INIT: ...OK\r\n48 6B 10 43 03 00 04 20 00 00 8A\r\n>';
       final result = ObdDtcParser.parseMode03Response(raw);
       expect(result.isSuccess, isTrue);
       expect(result.codes, ['P0300', 'P0420']);
     });
 
     test('NO DATA and zero slots mean no stored codes', () {
-      final noData = ObdDtcParser.parseMode03Response('NO DATA\\r\\n>');
-      final zeros = ObdDtcParser.parseMode03Response('43 00 00 00 00\\r\\n>');
+      final noData = ObdDtcParser.parseMode03Response('NO DATA\r\n>');
+      final zeros = ObdDtcParser.parseMode03Response('43 00 00 00 00\r\n>');
       expect(noData.isSuccess, isTrue);
       expect(noData.codes, isEmpty);
       expect(zeros.isSuccess, isTrue);
@@ -27,7 +27,7 @@ void main() {
     });
 
     test('parses multiple ECU lines and removes duplicates', () {
-      const raw = '48 6B 10 43 01 02\\r\\n48 6B 11 43 04 20\\r\\n>';
+      const raw = '48 6B 10 43 01 02\r\n48 6B 11 43 04 20\r\n>';
       final result = ObdDtcParser.parseMode03Response(raw);
       expect(result.isSuccess, isTrue);
       expect(result.codes, ['P0102', 'P0420']);
@@ -41,13 +41,13 @@ void main() {
 
   group('ObdDtcParser Mode 04', () {
     test('accepts positive response 44', () {
-      expect(ObdDtcParser.parseMode04Response('44\\r\\n>'), isTrue);
-      expect(ObdDtcParser.parseMode04Response('48 6B 10 44 C5\\r\\n>'), isTrue);
+      expect(ObdDtcParser.parseMode04Response('44\r\n>'), isTrue);
+      expect(ObdDtcParser.parseMode04Response('48 6B 10 44 C5\r\n>'), isTrue);
     });
 
     test('rejects errors and 44 occurring only after another service byte', () {
       expect(ObdDtcParser.parseMode04Response('UNABLE TO CONNECT'), isFalse);
-      expect(ObdDtcParser.parseMode04Response('48 6B 10 03 44\\r\\n>'), isFalse);
+      expect(ObdDtcParser.parseMode04Response('48 6B 10 03 44\r\n>'), isFalse);
     });
   });
 }
