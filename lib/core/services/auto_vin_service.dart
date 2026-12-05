@@ -13,7 +13,8 @@ class AutoVinService {
   final DiagnosticAdapter adapter;
 
   Future<DetectedVehicle> identifyVehicle() async {
-    final voltage = await adapter.readBatteryVoltage();
+    var voltage = 0.0;
+    try { voltage = await adapter.readBatteryVoltage(); } catch (_) {}
     var vin = '';
     try {
       vin = _parseVin(await adapter.sendCommand('0902'));
