@@ -142,12 +142,18 @@ class Elm327WifiDriver implements DiagnosticAdapter {
       socket.write(command.trim() + '\r');
       await socket.flush();
       try {
-        result.complete(await pending.future.timeout(timeout));
+        final response = await pending.future.timeout(timeout);
+        if (!result.isCompleted) result.complete(response);
+      } catch (error, stack) {
+        if (!result.isCompleted) result.completeError(error, stack);
+        rethrow;
       } finally {
         if (identical(_pending, pending)) _pending = null;
       }
     });
-    _queue = task.then<void>((_) {}, onError: (Object _) {});
+    _queue = task.then<void>((_) {}, onError: (Object error, StackTrace stack) {
+      if (!result.isCompleted) result.completeError(error, stack);
+    });
     return result.future;
   }
 }
