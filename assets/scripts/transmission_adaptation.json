@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "transmission_adaptation",
+  "title": "Transmission Adaptation",
+  "description": "Шаблон Transmission Adaptation. Заповнити перевіреними даними для конкретного ECU та автомобіля.",
+  "enabled": false,
+  "verified": false,
+  "vehicleProfiles": [],
+  "protocol": null,
+  "ecu": {
+    "role": "transmission",
+    "requestAddress": null,
+    "responseAddress": null
+  },
+  "riskLevel": "high",
+  "requiresIgnitionOn": true,
+  "preconditions": [
+    "Перевірити точну модель, рік, комплектацію та ідентифікатор ECU.",
+    "Підтвердити підтримку процедури виробником для цього ECU.",
+    "Підключити сумісний адаптер і забезпечити стабільне живлення автомобіля."
+  ],
+  "steps": [
+    {
+      "type": "instruction",
+      "text": "Цей сценарій є шаблоном і ще не містить перевіреної послідовності команд."
+    }
+  ],
+  "completionMessage": "Сценарій завершено."
+}
