@@ -19,6 +19,18 @@ class DtcItem {
   final DtcStatus status;
 }
 
+class DtcDetails {
+  const DtcDetails({
+    required this.code,
+    required this.description,
+    this.isPending = false,
+  });
+
+  final String code;
+  final String description;
+  final bool isPending;
+}
+
 class DtcScanResult {
   const DtcScanResult({this.items = const [], this.error});
 
@@ -121,6 +133,22 @@ class DtcService {
     }
 
     return DtcScanResult(items: List.unmodifiable(items));
+  }
+
+  /// Synchronous-style API name for callers; loads the asset on first use.
+  Future<String> describeCode(String code) => getDescription(code);
+
+  /// Detailed view model: true means the code came from Mode 07.
+  Future<List<DtcDetails>> readDetailedDtcs() async {
+    final result = await readAllDtcs();
+    if (result.hasError) {
+      throw StateError(result.error!);
+    }
+    return List.unmodifiable(result.items.map((item) => DtcDetails(
+      code: item.code,
+      description: item.description,
+      isPending: item.status == DtcStatus.pending,
+    )));
   }
 
   /// Backwards-compatible Mode 03-only API.
