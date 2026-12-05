@@ -1,13 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
+import 'compatibility_validator.dart';
 
 /// Executes reviewed JSON diagnostic procedures; vehicle commands stay in assets.
 class ScriptRunner {
-  ScriptRunner({required this.sendCommand, required this.showInstruction, required this.confirmAction, required this.onProgress});
+  ScriptRunner({required this.sendCommand, required this.configureBus, required this.showInstruction, required this.confirmAction, required this.onProgress, this.validator = const CompatibilityValidator()});
   final Future<String> Function(String command) sendCommand;
+  final Future<void> Function(Map<String, dynamic> targetEcu) configureBus;
   final Future<void> Function(String text) showInstruction;
   final Future<bool> Function(String text) confirmAction;
   final void Function(String message) onProgress;
+  final CompatibilityValidator validator;
 
   Future<Map<String, dynamic>> load(String assetPath) async {
     final decoded = jsonDecode(await rootBundle.loadString(assetPath));
@@ -15,25 +18,21 @@ class ScriptRunner {
     return decoded;
   }
 
-  Future<void> runAsset({required String assetPath, required String vehicleProfile}) async =>
+  Future<void> runAsset({required String assetPath, required Map<String, dynamic> vehicleProfile}) async =>
       run(script: await load(assetPath), vehicleProfile: vehicleProfile);
 
-  Future<void> run({required Map<String, dynamic> script, required String vehicleProfile}) async {
+  Future<void> run({required Map<String, dynamic> script, required Map<String, dynamic> vehicleProfile}) async {
     final id = script['id'];
-    if (script['enabled'] != true) throw StateError('Сценарій $id вимкнений: потрібна перевірка сумісності.');
-    if (script['verified'] != true) throw StateError('Сценарій $id не пройшов технічну перевірку.');
-    final profiles = script['vehicleProfiles'];
-    if (profiles is! List || !profiles.contains(vehicleProfile)) throw StateError('Сценарій $id не підтверджений для $vehicleProfile.');
-    final protocol = script['protocol'];
-    final ecu = script['ecu'];
-    if (protocol is! String || protocol.isEmpty || ecu is! Map || ecu['requestAddress'] == null || ecu['responseAddress'] == null) {
-      throw StateError('Для сценарію $id не задані перевірені протокол та адреси ECU.');
-    }
+    final compatibility = validator.validate(vehicle: vehicleProfile, script: script);
+    if (!compatibility.compatible) throw StateError('Запуск $id заблоковано: ${compatibility.reason}');
+
+    final target = script['target_ecu'];
+    if (target is! Map<String, dynamic>) throw StateError('Для сценарію $id не визначено цільовий ECU.');
+    await configureBus(target);
+
     final preconditions = script['preconditions'];
     if (preconditions is List) {
-      for (final condition in preconditions.whereType<String>()) {
-        await showInstruction(condition);
-      }
+      for (final condition in preconditions.whereType<String>()) { await showInstruction(condition); }
     }
     final steps = script['steps'];
     if (steps is! List) throw const FormatException('Поле steps має бути масивом.');
@@ -44,9 +43,9 @@ class ScriptRunner {
     }
     for (var index = 0; index < steps.length; index++) {
       final rawStep = steps[index];
-      if (rawStep is! Map<String, dynamic>) throw FormatException('Некоректний крок №' + (index + 1).toString() + '.');
+      if (rawStep is! Map<String, dynamic>) throw FormatException('Некоректний крок №${index + 1}.');
       final type = rawStep['type'];
-      onProgress('Крок ' + (index + 1).toString() + '/' + steps.length.toString() + ': ' + type.toString());
+      onProgress('Крок ${index + 1}/${steps.length}: $type');
       switch (type) {
         case 'instruction':
           final text = rawStep['text'];
@@ -63,9 +62,14 @@ class ScriptRunner {
           if (command is! String || !_isAllowedCommand(command)) throw const FormatException('Команда відсутня або має недозволений формат.');
           final response = await sendCommand(command);
           final expected = rawStep['expectPrefix'];
-          if (expected is String && !response.trimLeft().startsWith(expected)) throw StateError('Несподівана відповідь на ' + command + '. Очікувалося "' + expected + '", отримано "' + response + '".');
+          if (expected is String && !response.replaceAll(' ', '').toUpperCase().startsWith(expected.replaceAll(' ', '').toUpperCase())) {
+            throw StateError('Несподівана відповідь на $command. Очікувалося "$expected", отримано "$response".');
+          }
           final reject = rawStep['rejectPrefixes'];
-          if (reject is List && reject.whereType<String>().any((prefix) => response.contains(prefix))) throw StateError('ECU відхилив команду ' + command + ': ' + response);
+          if (reject is List && reject.whereType<String>().any((prefix) => response.toUpperCase().contains(prefix.toUpperCase()))) {
+            throw StateError('ECU відхилив команду $command: $response');
+          }
+          if (response.replaceAll(' ', '').toUpperCase().startsWith('7F')) throw StateError('Негативна відповідь ECU: $response');
           break;
         case 'success':
           onProgress(rawStep['text'] as String? ?? 'Крок виконано.');
@@ -76,7 +80,7 @@ class ScriptRunner {
           await Future<void>.delayed(Duration(milliseconds: milliseconds));
           break;
         default:
-          throw FormatException('Невідомий тип кроку: ' + type.toString());
+          throw FormatException('Невідомий тип кроку: $type');
       }
     }
     onProgress(script['completionMessage'] as String? ?? 'Сценарій завершено.');
@@ -84,7 +88,7 @@ class ScriptRunner {
 
   bool _isAllowedCommand(String command) {
     final normalized = command.trim().toUpperCase();
-    if (normalized.isEmpty || normalized.contains(RegExp(r'[\r\n>]'))) return false;
+    if (normalized.isEmpty || normalized.contains(RegExp(r'[\\r\\n>]'))) return false;
     return RegExp(r'^(AT[A-Z0-9]+(?: [A-Z0-9]+)*|[0-9A-F ]+)$').hasMatch(normalized);
   }
 }
