@@ -26,6 +26,6 @@ class DtcDictionaryUa {
 
   static DtcInfo lookup(String code) {
     final key = code.trim().toUpperCase();
-    return _base[key] ?? DtcInfo(key, 'Невідомий або виробник-специфічний код (' + key + ').', 'Невідомо');
+    return _base[key] ?? DtcInfo(key, 'Невідомий або виробник-специфічний код ($key).', 'Невідомо');
   }
 }
