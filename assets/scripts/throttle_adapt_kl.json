@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "throttle_adapt_kl",
+  "title": "Адаптація дросельної заслінки (K-Line)",
+  "category": "Двигун",
+  "enabled": false,
+  "verified": false,
+  "compatibility": {
+    "supported_makes": [
+      "VW",
+      "AUDI",
+      "SKODA"
+    ],
+    "min_year": 1998,
+    "max_year": 2007,
+    "required_ecu_part_prefixes": []
+  },
+  "target_ecu": {
+    "name": "Engine ECU (01)",
+    "bus_type": "KLINE_KWP2000",
+    "tx_header": null,
+    "rx_filter": null
+  },
+  "riskLevel": "medium",
+  "steps": [
+    {
+      "type": "instruction",
+      "text": "Потрібно підтвердити номер ECU, тип дросельного вузла та заводську процедуру для цього автомобіля."
+    }
+  ]
+}
