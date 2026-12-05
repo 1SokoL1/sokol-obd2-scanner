@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "description": "SOKOL service script catalog. Every entry is a disabled/unverified template until validated for an exact ECU.",
+  "scripts": [
+    {
+      "id": "oil_reset",
+      "asset": "assets/scripts/oil_reset.json"
+    },
+    {
+      "id": "abs_bleeding",
+      "asset": "assets/scripts/abs_bleeding.json"
+    },
+    {
+      "id": "throttle_adaptation",
+      "asset": "assets/scripts/throttle_adaptation.json"
+    },
+    {
+      "id": "epb_service",
+      "asset": "assets/scripts/epb_service.json"
+    },
+    {
+      "id": "dpf_regeneration",
+      "asset": "assets/scripts/dpf_regeneration.json"
+    },
+    {
+      "id": "bms_reset",
+      "asset": "assets/scripts/bms_reset.json"
+    },
+    {
+      "id": "sas_calibration",
+      "asset": "assets/scripts/sas_calibration.json"
+    },
+    {
+      "id": "injector_coding",
+      "asset": "assets/scripts/injector_coding.json"
+    },
+    {
+      "id": "transmission_adaptation",
+      "asset": "assets/scripts/transmission_adaptation.json"
+    },
+    {
+      "id": "brake_reset",
+      "asset": "assets/scripts/brake_reset.json"
+    },
+    {
+      "id": "afs_calibration",
+      "asset": "assets/scripts/afs_calibration.json"
+    },
+    {
+      "id": "immobilizer_service",
+      "asset": "assets/scripts/immobilizer_service.json"
+    },
+    {
+      "id": "egr_adaptation",
+      "asset": "assets/scripts/egr_adaptation.json"
+    },
+    {
+      "id": "ecu_reset",
+      "asset": "assets/scripts/ecu_reset.json"
+    },
+    {
+      "id": "service_interval_reset",
+      "asset": "assets/scripts/service_interval_reset.json"
+    }
+  ]
+}
