@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/adapters/diagnostic_adapter.dart';
 
 class PidDefinition {
@@ -63,7 +63,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
 
   double? _parse(String raw, PidDefinition pid) {
     final hex = raw.toUpperCase().replaceAll(RegExp(r'[^0-9A-F]'), '');
-    final marker = '41' + pid.pid.substring(2);
+    final marker = '41${pid.pid.substring(2)}';
     final index = hex.indexOf(marker);
     if (index < 0) return null;
     final data = hex.substring(index + marker.length);
@@ -89,7 +89,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           DropdownButtonFormField<PidDefinition>(
-            value: _selected,
+            initialValue: _selected,
             decoration: const InputDecoration(labelText: 'Параметр'),
             items: _pids.map((p) => DropdownMenuItem(value: p, child: Text(p.titleUa))).toList(),
             onChanged: _select,
@@ -100,7 +100,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             child: Column(children: [
               Text(_selected.titleUa),
               const SizedBox(height: 6),
-              Text(_value.toStringAsFixed(1) + ' ' + _selected.unit,
+              Text('${_value.toStringAsFixed(1)} ${_selected.unit}',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: colors.onPrimaryContainer)),
             ]),
           )),
@@ -117,10 +117,10 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             lineBarsData: [LineChartBarData(
               spots: _points, isCurved: true, color: colors.primary, barWidth: 2,
               dotData: const FlDotData(show: false),
-              belowBarData: BarAreaData(show: true, color: colors.primary.withOpacity(0.12)),
+              belowBarData: BarAreaData(show: true, color: colors.primary.withValues(alpha: 0.12)),
             )],
           ))),
-          Text(widget.adapter.isConnected ? 'Підключено: ' + widget.adapter.name : 'З’єднання з адаптером втрачено.'),
+          Text(widget.adapter.isConnected ? 'Підключено: ${widget.adapter.name}' : 'З’єднання з адаптером втрачено.'),
         ]),
       ),
     );
