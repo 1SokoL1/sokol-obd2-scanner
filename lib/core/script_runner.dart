@@ -63,7 +63,7 @@ class ScriptRunner {
           final command = rawStep['command'];
           if (command is! String || !_isAllowedCommand(command)) throw const FormatException('Команда відсутня або має недозволений формат.');
           var response = await sendCommand(command);
-          if (RegExp(r'^\\s*7F\\s*[0-9A-Fa-f]{2}\\s*78').hasMatch(response)) {
+          if (RegExp(r'^\s*7F\s*[0-9A-Fa-f]{2}\s*78').hasMatch(response)) {
             response = await const UdsPendingResponseHandler().resolve(
               initialResponse: response,
               waitForNextResponse: waitForNextResponse,
@@ -96,7 +96,7 @@ class ScriptRunner {
 
   bool _isAllowedCommand(String command) {
     final normalized = command.trim().toUpperCase();
-    if (normalized.isEmpty || normalized.contains(RegExp(r'[\\r\\n>]'))) return false;
+    if (normalized.isEmpty || normalized.contains(RegExp(r'[\r\n>]'))) return false;
     return RegExp(r'^(AT[A-Z0-9]+(?: [A-Z0-9]+)*|[0-9A-F ]+)$').hasMatch(normalized);
   }
 }
