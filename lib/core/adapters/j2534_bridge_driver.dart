@@ -87,7 +87,7 @@ class J2534BridgeDriver implements DiagnosticAdapter {
       if (socket == null) throw StateError('J2534 Bridge не підключено.');
       final waiter = Completer<String>();
       _pending = waiter;
-      socket.write('$payload\\n');
+      socket.write('$payload\n');
       await socket.flush();
       try {
         result.complete(await waiter.future.timeout(timeout));

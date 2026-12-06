@@ -18,7 +18,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void _writeLog(String message) {
     if (!mounted) return;
     setState(() {
-      _log.add(${DateTime.now().toIso8601String().substring(11, 19)}  $message);
+      _log.add('${DateTime.now().toIso8601String().substring(11, 19)}  $message');
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_logController.hasClients) {

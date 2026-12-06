@@ -212,7 +212,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
         break;
       case BusProtocol.klineIso9141:
         await sendCommand('ATSP3');
-        await sendCommand('ATSH ' + module.klineAddr.replaceAll(' ', ''));
+        await sendCommand('ATSH ${module.klineAddr.replaceAll(' ', '')}');
         break;
       case BusProtocol.auto:
         await sendCommand('ATSP0');

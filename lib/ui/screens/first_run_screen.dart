@@ -97,7 +97,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
               _info('VIN', vehicle.vin.isEmpty ? 'Не прочитано' : vehicle.vin),
               _info('Марка', vehicle.make),
               _info('Модельний рік', vehicle.year == 0 ? 'Не визначено' : vehicle.year.toString()),
-              _info('Напруга АКБ', vehicle.batteryVoltage == 0 ? 'Не отримано' : ${vehicle.batteryVoltage.toStringAsFixed(1)} В),
+              _info('Напруга АКБ', vehicle.batteryVoltage == 0 ? 'Не отримано' : '${vehicle.batteryVoltage.toStringAsFixed(1)} В'),
             ],
           ]),
         )),
