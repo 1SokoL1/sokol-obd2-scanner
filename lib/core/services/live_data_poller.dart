@@ -8,9 +8,10 @@ import '../adapters/diagnostic_adapter.dart';
 /// are requested once every five cycles. All requests go through the adapter's
 /// single serialized command queue and wait for its ELM prompt before continuing.
 class LiveDataPoller {
-  LiveDataPoller(this.adapter);
+  LiveDataPoller(this.adapter, {this.supportedPids});
 
   final DiagnosticAdapter adapter;
+  final Set<String>? supportedPids;
 
   static const List<String> _fastPids = ['010C', '010D'];
   static const List<String> _slowPids = ['0105', '010B', '0110', 'ATRV'];
@@ -58,12 +59,16 @@ class LiveDataPoller {
       }
 
       var hadError = false;
-      final scheduled = <String>{..._fastPids};
+      final available = supportedPids;
+      final scheduled = <String>{
+        ..._fastPids.where((pid) => available == null || available.contains(pid)),
+      };
 
       if (_tick % 5 == 0) {
-        scheduled.addAll(_slowPids);
+        scheduled.addAll(_slowPids.where((pid) => pid == 'ATRV' || available == null || available.contains(pid)));
         final extra = additionalPid?.call()?.trim().toUpperCase();
-        if (extra != null && extra.isNotEmpty) {
+        if (extra != null && extra.isNotEmpty &&
+            (!extra.startsWith('01') || available == null || available.contains(extra))) {
           scheduled.add(extra);
         }
       }
