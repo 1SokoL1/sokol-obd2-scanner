@@ -1,6 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/adapters/diagnostic_adapter.dart';
 import '../../core/protocol/obd_pid_parser.dart';
 import '../../core/services/live_data_poller.dart';
@@ -51,11 +56,18 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   String? _statusMessage;
   DateTime? _overboostSince;
   bool _overboostWarning = false;
+  static const _enginePreferenceKey = 'sokol.vehicle.engine_code';
+  String _engineCode = 'Не вибрано';
+  bool _isRecording = false;
+  final List<String> _tripRows = ['timestamp,rpm,map_kpa_abs,boost_bar,maf_g_s'];
+  final Map<String, double> _tripValues = {};
 
   @override
   void initState() {
     super.initState();
     _poller = LiveDataPoller(widget.adapter);
+    WakelockPlus.enable();
+    _loadEngineCode();
     _poller.start(
       _handlePollData,
       additionalPid: () => _selected.pid,
@@ -71,12 +83,63 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   void dispose() {
     _alive = false;
     _poller.stop();
+    WakelockPlus.disable();
     super.dispose();
+  }
+
+  Future<void> _loadEngineCode() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _engineCode = prefs.getString(_enginePreferenceKey) ?? 'Не вибрано');
+  }
+
+  void _captureTripSample(String pid, String raw) {
+    if (!_isRecording || !const {'010C', '010B', '0110'}.contains(pid)) return;
+    final value = parseObdPid(pid, raw);
+    if (value == null) return;
+    _tripValues[pid] = value;
+    final timestamp = DateTime.now().toIso8601String();
+    final rpm = _tripValues['010C']?.toStringAsFixed(0) ?? '';
+    final map = _tripValues['010B'];
+    final mapText = map?.toStringAsFixed(1) ?? '';
+    final boostText = map == null ? '' : ((map - 100) / 100).toStringAsFixed(2);
+    final maf = _tripValues['0110']?.toStringAsFixed(2) ?? '';
+    _tripRows.add('$timestamp,$rpm,$mapText,$boostText,$maf');
+  }
+
+  void _toggleRecording() {
+    setState(() {
+      _isRecording = !_isRecording;
+      if (_isRecording) {
+        _tripRows
+          ..clear()
+          ..add('timestamp,rpm,map_kpa_abs,boost_bar,maf_g_s');
+        _tripValues.clear();
+      }
+    });
+  }
+
+  Future<void> _exportTripCsv() async {
+    if (_tripRows.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('У логу ще немає даних.')));
+      return;
+    }
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+      final file = File('${directory.path}/sokol_trip_$stamp.csv');
+      await file.writeAsString('\uFEFF${_tripRows.join('\n')}');
+      await Share.shareXFiles([XFile(file.path)], text: 'SOKOL OBD2 — лог поїздки');
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не вдалося експортувати CSV: $error')));
+    }
   }
 
   void _handlePollData(String pid, String raw) {
     _latestRaw[pid] = raw;
-    if (!mounted || !_alive || pid != _selected.pid) return;
+    if (!mounted || !_alive) return;
+    _captureTripSample(pid, raw);
+    if (pid != _selected.pid) return;
 
     var value = pid == 'ATRV'
         ? _parseAdapterVoltage(raw)
@@ -139,13 +202,41 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   String? _referenceForPid(String pid) => switch (pid) {
     '010C' => 'Орієнтир для прогрітого двигуна на холостому ходу: приблизно 860–903 об/хв. Точне значення залежить від коду двигуна та ECU.',
     '0105' => 'Після повного прогрівання орієнтир температури ОР: приблизно 85–92 °C. Перевіряйте фактичне значення G62.',
-    '0110' => 'Для прогрітого 1.9 TDI на холостому ходу часто орієнтуються приблизно на 3,5–5,5 г/с. EGR, прошивка та стан двигуна змінюють показник.',
-    '010B' => _selected.unit == 'bar'
-        ? 'Показано відносний наддув: (MAP − 100 кПа) / 100. На заглушеному двигуні очікується близько 0,00 bar. Орієнтир під навантаженням залежить від коду двигуна та прошивки.'
-        : 'PID 010B показує абсолютний тиск у кПа. На заглушеному двигуні значення зазвичай близьке до атмосферного тиску.',
+    '0110' => _mafReference(),
+    '010B' => _boostReference(),
     '010F' => 'Показує температуру повітря на впуску. Після інтеркулера температура змінюється залежно від навантаження та погоди.',
     _ => null,
   };
+
+  String _mafReference() {
+    const ranges = {
+      'AGP': '3,5–5,0', 'AQM': '3,5–5,0',
+      'ALH': '3,8–5,5', 'ASV': '3,8–5,5',
+      'AXR': '4,0–5,8', 'ATD': '4,0–5,8',
+      'ASZ': '4,2–6,2', 'ARL': '4,5–6,5',
+    };
+    final range = ranges[_engineCode];
+    if (range == null) return 'Орієнтири MAF на холостому ходу залежать від коду двигуна. Оберіть код у профілі авто; EGR і прошивка також впливають.';
+    return 'Орієнтир MAF на холостому ходу для $_engineCode: $range г/с. Значення залежить від EGR, прошивки та умов вимірювання.';
+  }
+
+  String _boostReference() {
+    if (_selected.unit != 'bar') return 'PID 010B показує абсолютний тиск у кПа. На заглушеному двигуні значення близьке до атмосферного.';
+    const ranges = {
+      'AGP': 'без турбіни; близько 0,0 bar наддуву',
+      'AQM': 'без турбіни; близько 0,0 bar наддуву',
+      'ALH': '190–210 кПа abs (+0,9–1,1 bar)',
+      'ASV': '190–210 кПа abs (+0,9–1,1 bar)',
+      'AXR': '200–215 кПа abs (+1,0–1,15 bar)',
+      'ATD': '200–215 кПа abs (+1,0–1,15 bar)',
+      'ASZ': '230–240 кПа abs (+1,3–1,4 bar)',
+      'ARL': '245–255 кПа abs (+1,45–1,55 bar)',
+    };
+    final range = ranges[_engineCode];
+    return range == null
+        ? 'Наддув розраховується як (MAP − 100 кПа) / 100. Оберіть код двигуна для довідкового діапазону.'
+        : 'Орієнтир для $_engineCode: $range. Це довідкові значення під навантаженням, не заводська межа для кожного ECU.';
+  }
 
   void _select(PidDefinition? pid) {
     if (pid == null) return;
@@ -178,7 +269,10 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             items: _pids.map((p) => DropdownMenuItem(value: p, child: Text(p.titleUa))).toList(),
             onChanged: _select,
           ),
-          if (_referenceForPid(_selected.pid) case final reference?) ...[\n            const SizedBox(height: 8),\n            Text(reference, style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),\n          ],\n          const SizedBox(height: 16),\n          Card(color: boostAlert ? const Color(0xFF3A171B) : const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: boostAlert ? const Color(0xFFFF5964) : colors.primary.withValues(alpha: 0.25), width: boostAlert ? 2 : 1)), child: Padding(
+          if (_referenceForPid(_selected.pid) case final reference?) ...[
+            const SizedBox(height: 8),
+            Text(reference, style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),
+          ],\n          const SizedBox(height: 16),\n          Card(color: boostAlert ? const Color(0xFF3A171B) : const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: boostAlert ? const Color(0xFFFF5964) : colors.primary.withValues(alpha: 0.25), width: boostAlert ? 2 : 1)), child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(children: [
               Text((_usingAdapterVoltageFallback ? 'НАПРУГА АДАПТЕРА ELM327' : _selected.titleUa).toUpperCase(), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
@@ -197,6 +291,24 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             Text(_statusMessage!, style: const TextStyle(color: Color(0xFFFFC36B), fontSize: 12)),
           ],
           const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: _toggleRecording,
+                icon: Icon(_isRecording ? Icons.stop_circle_outlined : Icons.fiber_manual_record),
+                label: Text(_isRecording ? 'ЗУПИНИТИ CSV-ЛОГ' : 'ЗАПИС ЛОГУ (CSV)'),
+                style: FilledButton.styleFrom(backgroundColor: _isRecording ? const Color(0xFFB93845) : null),
+              ),
+              OutlinedButton.icon(
+                onPressed: _tripRows.length > 1 && !_isRecording ? _exportTripCsv : null,
+                icon: const Icon(Icons.ios_share),
+                label: Text('ЕКСПОРТ CSV · ${_tripRows.length > 1 ? _tripRows.length - 1 : 0}'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           const Text('ГРАФІК У РЕАЛЬНОМУ ЧАСІ', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w900, color: Color(0xFF91A4A9))),
           const SizedBox(height: 10),
           Expanded(child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF131D21), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF293A40))), child: _points.length < 2 ? const Center(child: Text('Очікування відповіді від ЕБУ…')) : LineChart(LineChartData(
