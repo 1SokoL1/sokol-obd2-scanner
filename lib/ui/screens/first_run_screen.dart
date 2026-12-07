@@ -418,7 +418,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                             Text(
                               _readiness == null
                                   ? (_readinessMessage ?? 'Статус MIL очікує підключення')
-                                  : 'MIL: ${_readiness!.milOn ? 'УВІМКНЕНО' : 'ВИМКНЕНО'} · Активних DTC: ${_readiness!.storedDtcCount}',
+                                  : 'MIL: ${_readiness!.milOn ? 'УВІМКНЕНО' : 'ВИМКНЕНО'} · DTC у пам’яті: ${_readiness!.storedDtcCount}',
                               style: TextStyle(fontSize: 12, color: _readiness?.milOn == true ? const Color(0xFFFF6972) : muted, fontWeight: FontWeight.w700),
                             ),
                           ],
