@@ -92,7 +92,7 @@ class _DtcScreenState extends State<DtcScreen> {
   Widget build(BuildContext context) {
     final result = _result;
     return Scaffold(
-      appBar: AppBar(title: const Text('ПОМИЛКИ DTC'), subtitle: const Text('ДІАГНОСТИКА ТА СТАНИ НЕСПРАВНОСТЕЙ')),
+      appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('ПОМИЛКИ DTC'), Text('ДІАГНОСТИКА ТА СТАНИ НЕСПРАВНОСТЕЙ', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF91A4A9)))])),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
