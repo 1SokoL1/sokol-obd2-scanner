@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/adapters/diagnostic_adapter.dart';
+import '../../core/protocol/obd_pid_parser.dart';
 
 class PidDefinition {
   const PidDefinition({required this.pid, required this.titleUa, required this.unit, required this.minY, required this.maxY, required this.formula});
@@ -42,7 +43,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   PidDefinition _selected = _pids.first;
   final List<FlSpot> _points = [];
   double _value = 0, _x = 0;
-  bool _polling = false, _alive = true;
+  bool _polling = false, _alive = true, _hasValue = false;
+  bool _usingAdapterVoltageFallback = false;
+  String? _statusMessage;
 
   @override
   void initState() { super.initState(); _poll(); }
@@ -65,22 +68,43 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
               ? _parseAdapterVoltage(raw)
               : parseObdPid(selected.pid, raw);
           // Some Golf IV ECUs do not implement PID 0142; use adapter voltage.
+          var usingFallback = false;
           if (selected.pid == '0142' && value == null) {
             final adapterVoltage = await widget.adapter.sendCommand(
               'ATRV',
               timeout: const Duration(seconds: 3),
             );
             value = _parseAdapterVoltage(adapterVoltage);
+            usingFallback = value != null;
           }
-          if (value != null && mounted && selected == _selected) {
-            setState(() {
-              _value = value;
-              _x += 1;
+          if (mounted && selected == _selected) {
+            if (value == null) {
+              setState(() {
+                _hasValue = false;
+                _usingAdapterVoltageFallback = false;
+                _statusMessage = 'ЕБУ не надав цей параметр. PID може не підтримуватися.';
+                _points.clear();
+                _x = 0;
+              });
+            } else {
+              setState(() {
+                _value = value;
+                _hasValue = true;
+                _usingAdapterVoltageFallback = usingFallback;
+                _statusMessage = usingFallback
+                    ? 'PID 0142 недоступний. Показано напругу, виміряну адаптером ELM327.'
+                    : null;
+                _x += 1;
               _points.add(FlSpot(_x, value));
-              if (_points.length > 50) _points.removeAt(0);
-            });
+                if (_points.length > 50) _points.removeAt(0);
+              });
+            }
           }
-        } catch (_) {}
+        } catch (error) {
+          if (mounted && _alive) {
+            setState(() => _statusMessage = 'Помилка читання: $error');
+          }
+        }
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
     } finally { _polling = false; }
@@ -94,7 +118,15 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
 
   void _select(PidDefinition? pid) {
     if (pid == null) return;
-    setState(() { _selected = pid; _points.clear(); _x = 0; _value = 0; });
+    setState(() {
+      _selected = pid;
+      _points.clear();
+      _x = 0;
+      _value = 0;
+      _hasValue = false;
+      _usingAdapterVoltageFallback = false;
+      _statusMessage = null;
+    });
   }
 
   @override
@@ -115,12 +147,16 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
           Card(color: const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: colors.primary.withValues(alpha: 0.25))), child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(children: [
-              Text(_selected.titleUa.toUpperCase(), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+              Text((_usingAdapterVoltageFallback ? 'НАПРУГА АДАПТЕРА ELM327' : _selected.titleUa).toUpperCase(), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text('${_value.toStringAsFixed(1)} ${_selected.unit}',
+              Text(_hasValue ? '${_value.toStringAsFixed(1)} ${_selected.unit}' : '—',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: colors.onPrimaryContainer)),
             ]),
           )),
+          if (_statusMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(_statusMessage!, style: const TextStyle(color: Color(0xFFFFC36B), fontSize: 12)),
+          ],
           const SizedBox(height: 16),
           const Text('ГРАФІК У РЕАЛЬНОМУ ЧАСІ', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w900, color: Color(0xFF91A4A9))),
           const SizedBox(height: 10),
@@ -145,41 +181,4 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       ),
     );
   }
-}
-
-
-/// Parses a Mode 01 PID response after removing ELM prompts and status text.
-double? parseObdPid(String pid, String rawResponse) {
-  final withoutStatus = rawResponse
-      .replaceAll(RegExp(r'SEARCHING\.{0,3}', caseSensitive: false), '')
-      .replaceAll('>', '');
-  final clean = withoutStatus.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
-  final normalizedPid = pid.toUpperCase();
-  if (!RegExp(r'^01[0-9A-F]{2}$').hasMatch(normalizedPid)) return null;
-  final expectedHeader = '41' + normalizedPid.substring(2);
-  final idx = clean.indexOf(expectedHeader);
-  if (idx < 0) return null;
-
-  final dataHex = clean.substring(idx + expectedHeader.length);
-  final requiredBytes = const {
-    '010C': 2, '010D': 1, '0105': 1, '0142': 2,
-    '0110': 2, '010F': 1, '0111': 1, '0106': 1, '0107': 1,
-  }[normalizedPid];
-  if (requiredBytes == null || dataHex.length < requiredBytes * 2) return null;
-  final bytes = <int>[];
-  for (var i = 0; i < requiredBytes * 2; i += 2) {
-    final byte = int.tryParse(dataHex.substring(i, i + 2), radix: 16);
-    if (byte == null) return null;
-    bytes.add(byte);
-  }
-  return switch (normalizedPid) {
-    '010C' => (bytes[0] * 256 + bytes[1]) / 4.0,
-    '010D' => bytes[0].toDouble(),
-    '0105' || '010F' => (bytes[0] - 40).toDouble(),
-    '0110' => (bytes[0] * 256 + bytes[1]) / 100.0,
-    '0111' => bytes[0] * 100 / 255.0,
-    '0106' || '0107' => (bytes[0] - 128) * 100 / 128.0,
-    '0142' => (bytes[0] * 256 + bytes[1]) / 1000.0,
-    _ => null,
-  };
 }
