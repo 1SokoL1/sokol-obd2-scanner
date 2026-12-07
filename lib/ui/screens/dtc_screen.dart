@@ -92,7 +92,7 @@ class _DtcScreenState extends State<DtcScreen> {
   Widget build(BuildContext context) {
     final result = _result;
     return Scaffold(
-      appBar: AppBar(title: const Text('DTC — помилки автомобіля')),
+      appBar: AppBar(title: const Text('ПОМИЛКИ DTC'), subtitle: const Text('ДІАГНОСТИКА ТА СТАНИ НЕСПРАВНОСТЕЙ')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -103,7 +103,7 @@ class _DtcScreenState extends State<DtcScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Зчитування помилок ECU',
+                    'СКАНУВАННЯ БЛОКА КЕРУВАННЯ',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
