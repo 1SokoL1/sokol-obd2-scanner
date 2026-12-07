@@ -13,7 +13,7 @@ double? parseObdPid(String pid, String rawResponse) {
       .replaceAll(RegExp(r'SEARCHING\.{0,3}'), '')
       .replaceAll('>', '');
   final clean = withoutStatus.replaceAll(RegExp(r'[^0-9A-F]'), '');
-  final expectedHeader = '41\${normalizedPid.substring(2)}';
+  final expectedHeader = '41${normalizedPid.substring(2)}';
   final idx = clean.indexOf(expectedHeader);
   if (idx < 0) return null;
 
