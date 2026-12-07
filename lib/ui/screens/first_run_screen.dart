@@ -14,6 +14,7 @@ class FirstRunScreen extends StatefulWidget {
 class _FirstRunScreenState extends State<FirstRunScreen> {
   final _host = TextEditingController(text: '192.168.0.10');
   final _port = TextEditingController(text: '35000');
+  final _savedVin = TextEditingController();
   Elm327WifiDriver? _adapter;
   DetectedVehicle? _vehicle;
   bool _busy = false;
@@ -30,14 +31,30 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     try {
       await adapter.connect();
       if (!mounted) { await adapter.disconnect(); return; }
-      setState(() { _adapter = adapter; _message = 'З’єднання встановлено. Читаємо дані автомобіля…'; });
-      final vehicle = await AutoVinService(adapter).identifyVehicle();
+      setState(() { _adapter = adapter; _message = 'Адаптер підключено. Ініціалізуємо ISO 9141-2…'; });
+
+      // Для Golf IV спочатку перевіряємо зв'язок з ЕБУ на підтвердженому K-Line.
+      final protocolReady = await adapter.initGolf4Iso9141();
+      if (!protocolReady) {
+        throw StateError(
+          'ЕБУ не відповів по ISO 9141-2. Перевірте запалювання, OBD-роз’єм і адаптер.',
+        );
+      }
+
+      if (!mounted) return;
+      setState(() => _message = 'ЕБУ відповів по ISO 9141-2. Читаємо VIN та напругу…');
+
+      // AutoVinService читає ATRV, пробує VIN через 0902, потім UDS 22F190,
+      // а якщо ECU не повернув повний VIN — використовує введений VIN профілю.
+      final vehicle = await AutoVinService(adapter).identifyVehicle(
+        savedManualVin: _savedVin.text.trim(),
+      );
       if (!mounted) return;
       setState(() {
         _vehicle = vehicle;
-        _message = vehicle.vin.isEmpty
-            ? 'Адаптер підключено. VIN не вдалося прочитати — це не заважає перевірити Live Data.'
-            : 'Автомобіль розпізнано за VIN.';
+        _message = vehicle.vin == 'Не визначено'
+            ? 'ЕБУ відповів. VIN не отримано — можна продовжити діагностику Live Data.'
+            : 'Підключено (ISO 9141-2). VIN визначено: ${vehicle.vinSource}.';
       });
     } catch (e) {
       await adapter.disconnect();
@@ -58,6 +75,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   void dispose() {
     _host.dispose();
     _port.dispose();
+    _savedVin.dispose();
     _adapter?.disconnect();
     super.dispose();
   }
@@ -77,6 +95,16 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
             TextField(controller: _host, decoration: const InputDecoration(labelText: 'IP-адреса адаптера')),
             const SizedBox(height: 8),
             TextField(controller: _port, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'TCP-порт')),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _savedVin,
+              textCapitalization: TextCapitalization.characters,
+              maxLength: 17,
+              decoration: const InputDecoration(
+                labelText: 'VIN автомобіля (якщо відомий)',
+                hintText: '17 символів, резерв із профілю',
+              ),
+            ),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _busy ? null : (connected ? _disconnect : _connect),
@@ -94,7 +122,8 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
             Text(_message),
             if (vehicle != null) ...[
               const Divider(),
-              _info('VIN', vehicle.vin.isEmpty ? 'Не прочитано' : vehicle.vin),
+              _info('VIN', vehicle.vin),
+              _info('Джерело VIN', vehicle.vinSource),
               _info('Марка', vehicle.make),
               _info('Модельний рік', vehicle.year == 0 ? 'Не визначено' : vehicle.year.toString()),
               _info('Напруга АКБ', vehicle.batteryVoltage == 0 ? 'Не отримано' : '${vehicle.batteryVoltage.toStringAsFixed(1)} В'),
