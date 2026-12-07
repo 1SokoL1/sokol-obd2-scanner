@@ -273,7 +273,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
           if (_referenceForPid(_selected.pid) case final reference?) ...[
             const SizedBox(height: 8),
             Text(reference, style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),
-          ],\n          const SizedBox(height: 16),\n          Card(color: boostAlert ? const Color(0xFF3A171B) : const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: boostAlert ? const Color(0xFFFF5964) : colors.primary.withValues(alpha: 0.25), width: boostAlert ? 2 : 1)), child: Padding(
+          ],
+          const SizedBox(height: 16),
+          Card(color: boostAlert ? const Color(0xFF3A171B) : const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: boostAlert ? const Color(0xFFFF5964) : colors.primary.withValues(alpha: 0.25), width: boostAlert ? 2 : 1)), child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(children: [
               Text((_usingAdapterVoltageFallback ? 'НАПРУГА АДАПТЕРА ELM327' : _selected.titleUa).toUpperCase(), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
