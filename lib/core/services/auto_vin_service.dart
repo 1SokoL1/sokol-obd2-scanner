@@ -123,13 +123,12 @@ class AutoVinService {
       sourceLabel = 'Очікує введення';
     }
 
-    final vin = resolved.vin;
     return DetectedVehicle(
       vin: vin,
       make: VinResolver.isValidVin(vin) ? _decodeMake(vin) : 'Не визначено',
       year: VinResolver.isValidVin(vin) ? _decodeYear(vin) : 0,
       batteryVoltage: voltage,
-      vinSource: resolved.sourceLabel,
+      vinSource: sourceLabel,
     );
   }
 
