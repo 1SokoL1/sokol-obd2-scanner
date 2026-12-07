@@ -56,7 +56,24 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       'ARL': 'Орієнтир наддуву 245–255 кПа abs',
     };
     final value = ranges[code];
-    return value == null ? const {} : {'boost': value};
+    if (code == 'Не вибрано') return const {
+      'rpm_idle': 'Орієнтир ХХ 860–903 об/хв',
+      'coolant_warm': 'Орієнтир після прогрівання 85–92 °C',
+      'iat': 'Температура впуску залежить від погоди та навантаження',
+    };
+    final maf = const {
+      'AGP': '3,5–5,0 г/с на холостому ходу', 'AQM': '3,5–5,0 г/с на холостому ходу',
+      'ALH': '3,8–5,5 г/с на холостому ходу', 'ASV': '3,8–5,5 г/с на холостому ходу',
+      'AXR': '4,0–5,8 г/с на холостому ходу', 'ATD': '4,0–5,8 г/с на холостому ходу',
+      'ASZ': '4,2–6,2 г/с на холостому ходу', 'ARL': '4,5–6,5 г/с на холостому ходу',
+    }[code];
+    return {
+      if (value != null) 'boost': value,
+      if (maf != null) 'maf_idle': maf,
+      'rpm_idle': 'Орієнтир ХХ 860–903 об/хв',
+      'coolant_warm': 'Орієнтир після прогрівання 85–92 °C',
+      'iat': 'Температура впуску залежить від погоди та навантаження',
+    };
   }
 
   bool _isValidVin(String value) =>
