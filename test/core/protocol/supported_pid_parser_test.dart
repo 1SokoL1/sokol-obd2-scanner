@@ -5,7 +5,7 @@ void main() {
   group('parseSupportedPids', () {
     test('decodes PID 01-20 bitmap without spaces', () {
       final result = parseSupportedPids('4100BE3EB813');
-      expect(result, containsAll(['0105', '010B', '010C', '010D', '0110']));
+      expect(result, containsAll(['0105', '010B', '010C', '010D', '010F']));
       expect(result, contains('0120'));
     });
 
