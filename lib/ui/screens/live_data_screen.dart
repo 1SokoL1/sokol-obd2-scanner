@@ -87,15 +87,16 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
                 _x = 0;
               });
             } else {
+              final numericValue = value;
               setState(() {
-                _value = value;
+                _value = numericValue;
                 _hasValue = true;
                 _usingAdapterVoltageFallback = usingFallback;
                 _statusMessage = usingFallback
                     ? 'PID 0142 недоступний. Показано напругу, виміряну адаптером ELM327.'
                     : null;
                 _x += 1;
-              _points.add(FlSpot(_x, value));
+                _points.add(FlSpot(_x, numericValue));
                 if (_points.length > 50) _points.removeAt(0);
               });
             }
