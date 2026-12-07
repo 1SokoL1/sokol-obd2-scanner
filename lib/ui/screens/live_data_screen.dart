@@ -120,6 +120,15 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     return voltage;
   }
 
+  String? _referenceForPid(String pid) => switch (pid) {
+    '010C' => 'Орієнтир для прогрітого двигуна на холостому ходу: приблизно 860–903 об/хв. Точне значення залежить від коду двигуна та ECU.',
+    '0105' => 'Після повного прогрівання орієнтир температури ОР: приблизно 85–92 °C. Перевіряйте фактичне значення G62.',
+    '0110' => 'Для прогрітого 1.9 TDI на холостому ходу часто орієнтуються приблизно на 3,5–5,5 г/с. EGR, прошивка та стан двигуна змінюють показник.',
+    '010B' => 'PID показує абсолютний тиск. На заглушеному двигуні значення зазвичай близьке до атмосферного; тиск наддуву залежить від турбіни та коду двигуна.',
+    '010F' => 'Показує температуру повітря на впуску. Після інтеркулера температура змінюється залежно від навантаження та погоди.',
+    _ => null,
+  };
+
   void _select(PidDefinition? pid) {
     if (pid == null) return;
     setState(() {
@@ -147,8 +156,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             items: _pids.map((p) => DropdownMenuItem(value: p, child: Text(p.titleUa))).toList(),
             onChanged: _select,
           ),
-          const SizedBox(height: 16),
-          Card(color: const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: colors.primary.withValues(alpha: 0.25))), child: Padding(
+          if (_referenceForPid(_selected.pid) case final reference?) ...[\n            const SizedBox(height: 8),\n            Text(reference, style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),\n          ],\n          const SizedBox(height: 16),\n          Card(color: const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: colors.primary.withValues(alpha: 0.25))), child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(children: [
               Text((_usingAdapterVoltageFallback ? 'НАПРУГА АДАПТЕРА ELM327' : _selected.titleUa).toUpperCase(), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
