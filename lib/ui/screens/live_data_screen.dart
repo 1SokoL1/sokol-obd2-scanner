@@ -20,12 +20,24 @@ class LiveDataScreen extends StatefulWidget {
 class _LiveDataScreenState extends State<LiveDataScreen> {
   static const _pids = [
     PidDefinition(pid: '010C', titleUa: 'Оберти двигуна', unit: 'об/хв', minY: 0, maxY: 6000, formula: _rpm),
-    PidDefinition(pid: '0105', titleUa: 'Температура ОЖ', unit: '°C', minY: -20, maxY: 130, formula: _coolant),
+    PidDefinition(pid: '010D', titleUa: 'Швидкість автомобіля', unit: 'км/год', minY: 0, maxY: 220, formula: _speed),
+    PidDefinition(pid: '0105', titleUa: 'Температура охолоджувальної рідини', unit: '°C', minY: -40, maxY: 130, formula: _temperature),
+    PidDefinition(pid: 'ATRV', titleUa: 'Напруга бортмережі (ELM327)', unit: 'В', minY: 10, maxY: 16, formula: _unused),
+    PidDefinition(pid: '0142', titleUa: 'Напруга ECU', unit: 'В', minY: 10, maxY: 16, formula: _voltage),
+    PidDefinition(pid: '0110', titleUa: 'Витрата повітря MAF', unit: 'г/с', minY: 0, maxY: 150, formula: _maf),
+    PidDefinition(pid: '010F', titleUa: 'Температура впуску', unit: '°C', minY: -40, maxY: 100, formula: _temperature),
     PidDefinition(pid: '0111', titleUa: 'Положення дроселя', unit: '%', minY: 0, maxY: 100, formula: _throttle),
+    PidDefinition(pid: '0106', titleUa: 'Коротка корекція палива STFT', unit: '%', minY: -100, maxY: 100, formula: _fuelTrim),
+    PidDefinition(pid: '0107', titleUa: 'Довга корекція палива LTFT', unit: '%', minY: -100, maxY: 100, formula: _fuelTrim),
   ];
+  static double _unused(List<int> b) => 0;
   static double _rpm(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 4 : 0;
-  static double _coolant(List<int> b) => b.isNotEmpty ? (b[0] - 40).toDouble() : 0;
+  static double _speed(List<int> b) => b.isNotEmpty ? b[0].toDouble() : 0;
+  static double _temperature(List<int> b) => b.isNotEmpty ? (b[0] - 40).toDouble() : 0;
+  static double _voltage(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 1000 : 0;
+  static double _maf(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 100 : 0;
   static double _throttle(List<int> b) => b.isNotEmpty ? b[0] * 100 / 255 : 0;
+  static double _fuelTrim(List<int> b) => b.isNotEmpty ? (b[0] - 128) * 100 / 128 : 0;
 
   PidDefinition _selected = _pids.first;
   final List<FlSpot> _points = [];
@@ -45,8 +57,13 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       while (_alive && mounted && widget.adapter.isConnected) {
         final selected = _selected;
         try {
-          final raw = await widget.adapter.sendCommand(selected.pid, timeout: const Duration(seconds: 3));
-          final value = _parse(raw, selected);
+          final raw = await widget.adapter.sendCommand(
+            selected.pid == 'ATRV' ? 'ATRV' : selected.pid,
+            timeout: const Duration(seconds: 5),
+          );
+          final value = selected.pid == 'ATRV'
+              ? _parseAdapterVoltage(raw)
+              : parseObdPid(selected.pid, raw);
           if (value != null && mounted && selected == _selected) {
             setState(() {
               _value = value;
@@ -61,18 +78,10 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     } finally { _polling = false; }
   }
 
-  double? _parse(String raw, PidDefinition pid) {
-    final hex = raw.toUpperCase().replaceAll(RegExp(r'[^0-9A-F]'), '');
-    final marker = '41${pid.pid.substring(2)}';
-    final index = hex.indexOf(marker);
-    if (index < 0) return null;
-    final data = hex.substring(index + marker.length);
-    final bytes = <int>[];
-    for (var i = 0; i + 2 <= data.length; i += 2) {
-      final value = int.tryParse(data.substring(i, i + 2), radix: 16);
-      if (value != null) bytes.add(value);
-    }
-    return pid.formula(bytes);
+  double? _parseAdapterVoltage(String raw) {
+    final match = RegExp(r'([0-9]+(?:\\.[0-9]+)?)\\s*V?', caseSensitive: false)
+        .firstMatch(raw.replaceAll('>', '').trim());
+    return double.tryParse(match?.group(1) ?? '');
   }
 
   void _select(PidDefinition? pid) {
@@ -128,4 +137,41 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       ),
     );
   }
+}
+
+
+/// Parses a Mode 01 PID response after removing ELM prompts and status text.
+double? parseObdPid(String pid, String rawResponse) {
+  final withoutStatus = rawResponse
+      .replaceAll(RegExp(r'SEARCHING\\.{0,3}', caseSensitive: false), '')
+      .replaceAll('>', '');
+  final clean = withoutStatus.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
+  final normalizedPid = pid.toUpperCase();
+  if (!RegExp(r'^01[0-9A-F]{2}$').hasMatch(normalizedPid)) return null;
+  final expectedHeader = '41' + normalizedPid.substring(2);
+  final idx = clean.indexOf(expectedHeader);
+  if (idx < 0) return null;
+
+  final dataHex = clean.substring(idx + expectedHeader.length);
+  final requiredBytes = const {
+    '010C': 2, '010D': 1, '0105': 1, '0142': 2,
+    '0110': 2, '010F': 1, '0111': 1, '0106': 1, '0107': 1,
+  }[normalizedPid];
+  if (requiredBytes == null || dataHex.length < requiredBytes * 2) return null;
+  final bytes = <int>[];
+  for (var i = 0; i < requiredBytes * 2; i += 2) {
+    final byte = int.tryParse(dataHex.substring(i, i + 2), radix: 16);
+    if (byte == null) return null;
+    bytes.add(byte);
+  }
+  return switch (normalizedPid) {
+    '010C' => (bytes[0] * 256 + bytes[1]) / 4.0,
+    '010D' => bytes[0].toDouble(),
+    '0105' || '010F' => (bytes[0] - 40).toDouble(),
+    '0110' => (bytes[0] * 256 + bytes[1]) / 100.0,
+    '0111' => bytes[0] * 100 / 255.0,
+    '0106' || '0107' => (bytes[0] - 128) * 100 / 128.0,
+    '0142' => (bytes[0] * 256 + bytes[1]) / 1000.0,
+    _ => null,
+  };
 }
