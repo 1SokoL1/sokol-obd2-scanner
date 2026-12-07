@@ -90,7 +90,7 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     // then fall back to ISO 9141-2 (ELM protocol 3).
     if (!await initElmForGolf4()) {
       throw StateError(
-        'ЕБУ не відповів на запит 0100 через KWP2000 або ISO 9141-2.',
+        'ЕБУ не відповів на стандартний OBD-II запит 0100 через KWP2000 або ISO 9141-2. На окремих ранніх Golf IV 1.9 TDI/SDI може використовуватися VAG KWP1281; цей ELM327-драйвер поки не реалізує KWP1281. Відсутність відповіді 0100 сама по собі не доводить несправність адаптера чи ЕБУ.',
       );
     }
   }
