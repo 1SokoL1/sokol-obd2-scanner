@@ -83,6 +83,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     var value = pid == 'ATRV'
         ? _parseAdapterVoltage(raw)
         : parseObdPid(pid, raw);
+    final isBoostValue = _selected.pid == '010B' && _selected.unit == 'bar';
+    // parseObdPid returns absolute MAP in kPa; convert only for the boost view.
+    if (value != null && isBoostValue) value = (value - 100) / 100.0;
     var usingFallback = false;
 
     // PID 0142 is not part of every ECU's supported set. The poller also
@@ -94,6 +97,8 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     }
 
     if (value == null) {
+      _overboostSince = null;
+      _overboostWarning = false;
       setState(() {
         _hasValue = false;
         _usingAdapterVoltageFallback = false;
@@ -104,7 +109,6 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       return;
     }
 
-    final isBoostValue = _selected.pid == '010B' && _selected.unit == 'bar';
     if (isBoostValue && value! > 1.55) {
       _overboostSince ??= DateTime.now();
       _overboostWarning = DateTime.now().difference(_overboostSince!) >= const Duration(seconds: 3);
