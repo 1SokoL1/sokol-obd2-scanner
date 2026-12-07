@@ -8,10 +8,11 @@ import '../adapters/diagnostic_adapter.dart';
 /// are requested once every five cycles. All requests go through the adapter's
 /// single serialized command queue and wait for its ELM prompt before continuing.
 class LiveDataPoller {
-  LiveDataPoller(this.adapter, {this.supportedPids});
+  LiveDataPoller(this.adapter, {this.supportedPids, this.supportedPidBitmapValid = false});
 
   final DiagnosticAdapter adapter;
   final Set<String>? supportedPids;
+  final bool supportedPidBitmapValid;
 
   static const List<String> _fastPids = ['010C', '010D'];
   static const List<String> _slowPids = ['0105', '010B', '0110', 'ATRV'];
@@ -59,9 +60,7 @@ class LiveDataPoller {
       }
 
       var hadError = false;
-      final available = (supportedPids == null || supportedPids!.isEmpty)
-          ? null
-          : supportedPids;
+      final available = supportedPidBitmapValid ? (supportedPids ?? const <String>{}) : null;
       final scheduled = <String>{
         ..._fastPids.where((pid) => available == null || available.contains(pid)),
       };
