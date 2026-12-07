@@ -198,6 +198,54 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     return double.tryParse(match?.group(1) ?? '') ?? 0.0;
   }
 
+  /// Ініціалізація ELM327 для VW Golf IV із підтвердженим ISO 9141-2.
+  /// Усі команди проходять через sendCommand та спільну серійну чергу _queue.
+  Future<bool> initGolf4Iso9141() async {
+    if (!isConnected) {
+      throw StateError('Спочатку підключіть ELM327.');
+    }
+
+    // Скидання адаптера та базове налаштування.
+    await sendCommand('ATZ', timeout: const Duration(seconds: 3));
+    await sendCommand('ATE0');
+    await sendCommand('ATL0');
+    await sendCommand('ATS0');
+    await sendCommand('ATH0');
+
+    // Основний, підтверджений для цього автомобіля протокол.
+    await sendCommand('ATSP3');
+    var response = await sendCommand(
+      '0100',
+      timeout: const Duration(seconds: 14),
+    );
+
+    bool hasSupportedPidResponse(String value) {
+      final normalized = value.toUpperCase().replaceAll(
+        RegExp(r'[^0-9A-F]'),
+        '',
+      );
+      return normalized.contains('4100');
+    }
+
+    // Резервний режим для інших сумісних VAG-конфігурацій.
+    if (!hasSupportedPidResponse(response)) {
+      await sendCommand('ATSP5');
+      response = await sendCommand(
+        '0100',
+        timeout: const Duration(seconds: 10),
+      );
+    }
+
+    if (!hasSupportedPidResponse(response)) {
+      return false;
+    }
+
+    // ATST задається у 4-мс одиницях: 0x32 = приблизно 200 мс.
+    await sendCommand('ATST32');
+    await sendCommand('ATAT1');
+    return true;
+  }
+
   @override
   Future<void> selectModule(ModuleTarget module, BusProtocol protocol) async {
     switch (protocol) {
