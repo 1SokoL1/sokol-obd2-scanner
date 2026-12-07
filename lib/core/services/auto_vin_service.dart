@@ -95,28 +95,32 @@ class AutoVinService {
       rawEcuResponse = await adapter.sendCommand('0902');
     } catch (_) {}
 
-    var resolved = VinResolver.resolveFinalVin(
-      rawEcu0902Response: rawEcuResponse,
-      savedManualVin: savedManualVin,
-    );
+    // Пріоритет: VIN з Mode 09, потім UDS F190, потім збережений профіль.
+    var ecuVin = VinResolver.parseValidVinFromEcu(rawEcuResponse);
+    String? udsVin;
 
-    // Додаткове читання UDS VIN, якщо Mode 09 повернув неповні дані.
-    if (resolved.vin == 'Не визначено') {
+    if (ecuVin == null) {
       try {
-        final udsResponse = await adapter.sendCommand('22F190');
-        final udsVin = _parseUdsVin(udsResponse);
-        if (udsVin != null) {
-          resolved = (vin: udsVin, sourceLabel: 'ECU UDS (автоматично)');
-        }
+        udsVin = _parseUdsVin(await adapter.sendCommand('22F190'));
       } catch (_) {}
     }
 
-    // Якщо ECU обома способами не дав повний VIN, зберігаємо ручний із профілю.
-    if (resolved.vin == 'Не визначено' && VinResolver.isValidVin(savedManualVin ?? '')) {
-      resolved = (
-        vin: savedManualVin!.trim().toUpperCase(),
-        sourceLabel: 'Профіль (вручну)',
-      );
+    final manual = savedManualVin?.trim().toUpperCase() ?? '';
+    final String vin;
+    final String sourceLabel;
+
+    if (ecuVin != null) {
+      vin = ecuVin;
+      sourceLabel = 'ECU (автоматично)';
+    } else if (udsVin != null) {
+      vin = udsVin;
+      sourceLabel = 'ECU UDS (автоматично)';
+    } else if (VinResolver.isValidVin(manual)) {
+      vin = manual;
+      sourceLabel = 'Профіль (вручну)';
+    } else {
+      vin = 'Не визначено';
+      sourceLabel = 'Очікує введення';
     }
 
     final vin = resolved.vin;
