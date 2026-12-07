@@ -1,9 +1,9 @@
-name: Flutter validation
+name: Flutter validation and platform builds
 on:
   push:
-    branches: [main]
+    branches: [main, feature/dark-professional-ui]
   pull_request:
-    branches: [main]
+    branches: [main, feature/manual-vin-profile]
 
 jobs:
   analyze-test-android:
@@ -20,7 +20,29 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --debug
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sokol-android-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: python tool/bootstrap_platforms.py
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sokol-windows-release
+          path: build/windows/x64/runner/Release/
 
   ios-build:
     runs-on: macos-latest
@@ -34,4 +56,4 @@ jobs:
           python-version: '3.x'
       - run: python3 tool/bootstrap_platforms.py
       - run: flutter pub get
-      - run: flutter build ios --no-codesign
+      - run: flutter build ios --release --no-codesign
