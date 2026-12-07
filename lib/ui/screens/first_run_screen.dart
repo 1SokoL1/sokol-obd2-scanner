@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/adapters/diagnostic_adapter.dart';
+import '../../core/models/vehicle_profile.dart';
 import '../../core/services/auto_vin_service.dart';
 import '../../core/protocol/readiness_parser.dart';
 import '../../core/services/ecu_identification_service.dart';
@@ -32,6 +33,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   ReadinessStatus? _readiness;
   String? _readinessMessage;
   EcuIdentification? _ecuIdentification;
+  VehicleProfile? _profile;
   String _vinSource = 'manual';
   String _vinMessage = 'VIN із фото технічного номера. Збережіть його у профілі.';
   String _message = 'Підключіть пристрій до Wi-Fi мережі адаптера перед початком.';
@@ -135,20 +137,46 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       }
       final manualVin = _vinController.text.trim().toUpperCase();
       final hasManualVin = _isValidVin(manualVin);
-      final useEcuVin = detected.vin.length == 17;
+      final ecuVin = (ecuIdentification?.vin?.length == 17)
+          ? ecuIdentification!.vin!
+          : detected.vin;
+      final useEcuVin = ecuVin.length == 17;
 
       final vehicle = DetectedVehicle(
-        vin: useEcuVin ? detected.vin : (hasManualVin ? manualVin : ''),
+        vin: useEcuVin ? ecuVin : (hasManualVin ? manualVin : ''),
         make: useEcuVin
-            ? detected.make
+            ? (detected.make == 'Не визначено' ? 'Volkswagen / ECU VIN' : detected.make)
             : (hasManualVin ? 'Volkswagen (ручний профіль)' : detected.make),
         year: useEcuVin ? detected.year : (hasManualVin ? 2004 : detected.year),
         batteryVoltage: detected.batteryVoltage,
       );
 
+      final profile = VehicleProfile(
+        ecuVin: useEcuVin
+            ? ProfileValue(value: ecuVin, confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 / ECU VIN')
+            : null,
+        userVin: !useEcuVin && hasManualVin
+            ? ProfileValue(value: manualVin, confidence: DataConfidence.userVerified, source: 'Ручний профіль')
+            : null,
+        engineCode: _engineCode != 'Не вибрано'
+            ? ProfileValue(value: _engineCode, confidence: DataConfidence.userVerified, source: 'Наклейка автомобіля')
+            : null,
+        supportedPids: ProfileValue(
+          value: ecuIdentification?.supportedPids ?? <String>{},
+          confidence: DataConfidence.verifiedByEcu,
+          source: 'Mode 01 · 0100/0120',
+        ),
+        supportedPidBitmapValid: ecuIdentification?.supportedPidBitmapValid ?? false,
+        calibrationIds: ProfileValue(value: ecuIdentification?.calibrationIds ?? const [], confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 0904'),
+        cvns: ProfileValue(value: ecuIdentification?.cvns ?? const [], confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 0906'),
+        ecuNames: ProfileValue(value: ecuIdentification?.ecuNames ?? const [], confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 090A'),
+        adapterBatteryVoltage: ProfileValue(value: detected.batteryVoltage, confidence: DataConfidence.verifiedByEcu, source: 'ELM327 · ATRV'),
+      );
+
       if (!mounted) return;
       setState(() {
         _vehicle = vehicle;
+        _profile = profile;
         _readiness = readiness;
         _readinessMessage = readinessMessage;
         _ecuIdentification = ecuIdentification;
@@ -180,6 +208,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       _readiness = null;
       _readinessMessage = null;
       _ecuIdentification = null;
+      _profile = null;
       _message = 'Адаптер від’єднано.';
     });
   }
@@ -457,8 +486,13 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                       const SizedBox(height: 8),
                       Text('Код двигуна: $_engineCode [Профіль]',
                         style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),
-                      Text('Підтримувані PID: ${_ecuIdentification?.supportedPids.length ?? 0}',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF35D39A), fontWeight: FontWeight.w700)),
+                      Text(_ecuIdentification?.supportedPidBitmapValid == true
+                          ? 'PID заявлено ЕБУ: ${_ecuIdentification!.supportedPids.length} [ECU]'
+                          : 'Маска PID не підтверджена — показуємо доступні параметри без фільтра [ECU]'),
+                      if (_ecuIdentification?.supportedPidBitmapValid == true &&
+                          !_ecuIdentification!.supportedPids.contains('010B'))
+                        const Text('PID 010B (MAP) не заявлений цією прошивкою. Це не доводить фізичну відсутність датчика.',
+                          style: TextStyle(fontSize: 11, color: Color(0xFFFFC36B))),
                       if (_ecuIdentification?.calibrationIds.isNotEmpty == true)
                         _ecuInfoRow('CALID [ECU]', _ecuIdentification!.calibrationIds.join(', ')),
                       if (_ecuIdentification?.cvns.isNotEmpty == true)
@@ -498,7 +532,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                           title: 'Live Data',
                           subtitle: 'Поточні параметри та графіки',
                           enabled: connected,
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveDataScreen(adapter: _adapter!, supportedPids: _ecuIdentification?.supportedPids))),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveDataScreen(adapter: _adapter!, supportedPids: _ecuIdentification?.supportedPids, supportedPidBitmapValid: _ecuIdentification?.supportedPidBitmapValid ?? false, engineCode: _engineCode, profile: _profile))),
                         ),
                       ),
                       SizedBox(
@@ -691,7 +725,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                 },
               ),
               const SizedBox(height: 6),
-              const Text('Код двигуна шукайте на наклейці в багажнику біля запасного колеса або на кожусі ременя ГРМ.', style: TextStyle(color: Color(0xFF91A4A9), fontSize: 11)),
+              const Text('Код двигуна шукайте на наклейці в багажнику біля запасного колеса або на кожусі ременя ГРМ. У профілі він має статус [USER VERIFIED], доки не підтверджений окремим ECU-запитом.', style: TextStyle(color: Color(0xFF91A4A9), fontSize: 11)),
               const SizedBox(height: 12),
               TextField(
                 controller: _vinController,
