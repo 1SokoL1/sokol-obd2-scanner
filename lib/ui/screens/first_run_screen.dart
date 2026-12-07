@@ -455,6 +455,8 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                       const Text('ІДЕНТИФІКАЦІЯ ЕБУ · MODE 01 / 09',
                         style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 8),
+                      Text('Код двигуна: $_engineCode [Профіль]',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),
                       Text('Підтримувані PID: ${_ecuIdentification?.supportedPids.length ?? 0}',
                         style: const TextStyle(fontSize: 12, color: Color(0xFF35D39A), fontWeight: FontWeight.w700)),
                       if (_ecuIdentification?.calibrationIds.isNotEmpty == true)
@@ -470,7 +472,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                         Text(_ecuIdentification!.notes.join('\\n'),
                           style: const TextStyle(fontSize: 10, color: Color(0xFF91A4A9))),
                       const SizedBox(height: 4),
-                      const Text('Джерело: [ECU] — відповідь блока керування. Код двигуна у профілі має статус [Профіль] і не замінює ідентифікацію ЕБУ.',
+                      const Text('CVN — контрольна сума калібрування. Вона сама по собі не доводить, що прошивка заводська: потрібне порівняння з еталоном виробника. [ECU] — дані з блока; [Профіль] — довідкові дані користувача.',
                         style: TextStyle(fontSize: 10, color: Color(0xFF91A4A9))),
                     ],
                   ),
