@@ -59,7 +59,9 @@ class LiveDataPoller {
       }
 
       var hadError = false;
-      final available = supportedPids;
+      final available = (supportedPids == null || supportedPids!.isEmpty)
+          ? null
+          : supportedPids;
       final scheduled = <String>{
         ..._fastPids.where((pid) => available == null || available.contains(pid)),
       };
