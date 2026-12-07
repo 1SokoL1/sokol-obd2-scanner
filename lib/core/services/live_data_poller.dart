@@ -13,7 +13,7 @@ class LiveDataPoller {
   final DiagnosticAdapter adapter;
 
   static const List<String> _fastPids = ['010C', '010D'];
-  static const List<String> _slowPids = ['0105', '0110', 'ATRV'];
+  static const List<String> _slowPids = ['0105', '010B', '0110', 'ATRV'];
 
   static const Duration _cycleGap = Duration(milliseconds: 50);
   static const Duration _disconnectedPause = Duration(milliseconds: 500);
