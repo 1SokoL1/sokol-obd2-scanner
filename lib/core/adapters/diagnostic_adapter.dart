@@ -76,9 +76,53 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   }
 
   Future<void> _initializeAdapter() async {
-    for (final command in ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP0']) {
-      await _exchangeRaw(command, const Duration(seconds: 8));
+    // Basic ELM reset and predictable response formatting.
+    await _exchangeRaw('ATZ', const Duration(seconds: 3));
+    for (final command in ['ATE0', 'ATL0', 'ATS0', 'ATH0']) {
+      await _exchangeRaw(command, const Duration(seconds: 3));
     }
+
+    // Golf IV K-Line: prefer KWP2000 Fast Init (ELM protocol 5),
+    // then fall back to ISO 9141-2 (ELM protocol 3).
+    if (!await initElmForGolf4()) {
+      throw StateError(
+        'ЕБУ не відповів на запит 0100 через KWP2000 або ISO 9141-2.',
+      );
+    }
+  }
+
+  /// Initializes the ELM327 for the Golf IV K-Line OBD-II connection.
+  /// The first 0100 request triggers the ECU protocol initialization.
+  Future<bool> initElmForGolf4() async {
+    await _exchangeRaw('ATSP5', const Duration(seconds: 3));
+    var response = await _tryPid0100(const Duration(seconds: 10));
+
+    if (!_isPid0100Response(response)) {
+      await _exchangeRaw('ATSP3', const Duration(seconds: 3));
+      response = await _tryPid0100(const Duration(seconds: 12));
+    }
+
+    if (!_isPid0100Response(response)) return false;
+
+    // ELM timing units are approximately 4 ms; 0x32 is about 200 ms.
+    await _exchangeRaw('ATST32', const Duration(seconds: 3));
+    await _exchangeRaw('ATAT1', const Duration(seconds: 3));
+    return true;
+  }
+
+  Future<String> _tryPid0100(Duration timeout) async {
+    try {
+      return await _exchangeRaw('0100', timeout);
+    } on TimeoutException {
+      return '';
+    }
+  }
+
+  bool _isPid0100Response(String response) {
+    final normalized = response
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^0-9A-F]'), '');
+    return normalized.contains('4100');
   }
 
   void _onData(List<int> bytes) {
