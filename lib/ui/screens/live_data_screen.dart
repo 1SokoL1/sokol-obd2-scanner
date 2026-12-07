@@ -23,18 +23,17 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   static const _pids = [
     PidDefinition(pid: '010C', titleUa: 'Оберти двигуна', unit: 'об/хв', minY: 0, maxY: 6000, formula: _rpm),
     PidDefinition(pid: '010D', titleUa: 'Швидкість автомобіля', unit: 'км/год', minY: 0, maxY: 220, formula: _speed),
-    PidDefinition(pid: '0105', titleUa: 'Температура охолоджувальної рідини', unit: '°C', minY: -40, maxY: 130, formula: _temperature),
+    PidDefinition(pid: '0105', titleUa: 'Температура охолоджувальної рідини G62', unit: '°C', minY: -40, maxY: 130, formula: _temperature),
+    PidDefinition(pid: '010B', titleUa: 'Тиск у впускному колекторі MAP G71', unit: 'кПа abs', minY: 0, maxY: 260, formula: _map),
     PidDefinition(pid: 'ATRV', titleUa: 'Напруга бортмережі (ELM327)', unit: 'В', minY: 10, maxY: 16, formula: _unused),
     PidDefinition(pid: '0142', titleUa: 'Напруга ECU', unit: 'В', minY: 10, maxY: 16, formula: _voltage),
-    PidDefinition(pid: '0110', titleUa: 'Витрата повітря MAF', unit: 'г/с', minY: 0, maxY: 150, formula: _maf),
-    PidDefinition(pid: '010F', titleUa: 'Температура впуску', unit: '°C', minY: -40, maxY: 100, formula: _temperature),
-    PidDefinition(pid: '0111', titleUa: 'Положення дроселя', unit: '%', minY: 0, maxY: 100, formula: _throttle),
-    PidDefinition(pid: '0106', titleUa: 'Коротка корекція палива STFT', unit: '%', minY: -100, maxY: 100, formula: _fuelTrim),
-    PidDefinition(pid: '0107', titleUa: 'Довга корекція палива LTFT', unit: '%', minY: -100, maxY: 100, formula: _fuelTrim),
+    PidDefinition(pid: '0110', titleUa: 'Витрата повітря MAF G70', unit: 'г/с', minY: 0, maxY: 150, formula: _maf),
+    PidDefinition(pid: '010F', titleUa: 'Температура впускного повітря IAT', unit: '°C', minY: -40, maxY: 100, formula: _temperature),
   ];
   static double _unused(List<int> b) => 0;
   static double _rpm(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 4 : 0;
   static double _speed(List<int> b) => b.isNotEmpty ? b[0].toDouble() : 0;
+  static double _map(List<int> b) => b.isNotEmpty ? b[0].toDouble() : 0;
   static double _temperature(List<int> b) => b.isNotEmpty ? (b[0] - 40).toDouble() : 0;
   static double _voltage(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 1000 : 0;
   static double _maf(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 100 : 0;
@@ -138,7 +137,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('LIVE DATA'), Text('ПОТОЧНІ ПАРАМЕТРИ ДВИГУНА', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF91A4A9)))])),
+      appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('LIVE DATA'), Text('ДИЗЕЛЬНІ ПАРАМЕТРИ 1.9 TDI / SDI', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF91A4A9)))])),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
