@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/adapters/diagnostic_adapter.dart';
+import '../../core/models/vehicle_profile.dart';
 import '../../core/protocol/obd_pid_parser.dart';
 import '../../core/services/live_data_poller.dart';
 
@@ -18,9 +19,12 @@ class PidDefinition {
 }
 
 class LiveDataScreen extends StatefulWidget {
-  const LiveDataScreen({super.key, required this.adapter, this.supportedPids});
+  const LiveDataScreen({super.key, required this.adapter, this.supportedPids, this.supportedPidBitmapValid = false, this.engineCode = 'Не вибрано', this.profile});
   final DiagnosticAdapter adapter;
   final Set<String>? supportedPids;
+  final bool supportedPidBitmapValid;
+  final String engineCode;
+  final VehicleProfile? profile;
   @override
   State<LiveDataScreen> createState() => _LiveDataScreenState();
 }
@@ -50,8 +54,8 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
 
   PidDefinition get _selectedFallback => _availablePids.isNotEmpty ? _availablePids.first : _pids.first;
   List<PidDefinition> get _availablePids {
-    final supported = widget.supportedPids;
-    if (supported == null || supported.isEmpty) return _pids;
+    if (!widget.supportedPidBitmapValid) return _pids;
+    final supported = widget.supportedPids ?? const <String>{};
     return _pids.where((item) => item.pid == 'ATRV' || supported.contains(item.pid)).toList();
   }
 
@@ -74,7 +78,8 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   @override
   void initState() {
     super.initState();
-    _poller = LiveDataPoller(widget.adapter, supportedPids: widget.supportedPids);
+    _engineCode = widget.engineCode;
+    _poller = LiveDataPoller(widget.adapter, supportedPids: widget.supportedPids, supportedPidBitmapValid: widget.supportedPidBitmapValid);
     WakelockPlus.enable();
     _loadEngineCode();
     _poller.start(
@@ -97,6 +102,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   }
 
   Future<void> _loadEngineCode() async {
+    if (widget.engineCode != 'Не вибрано') return;
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() => _engineCode = prefs.getString(_enginePreferenceKey) ?? 'Не вибрано');
@@ -278,9 +284,13 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             items: _availablePids.map((p) => DropdownMenuItem(value: p, child: Text(p.titleUa))).toList(),
             onChanged: _select,
           ),
+          Text(widget.supportedPidBitmapValid && _selected.pid.startsWith('01')
+              ? 'Джерело параметра: [ECU] · PID заявлений блоком'
+              : 'Джерело параметра: [ECU не підтверджено] · очікуємо відповідь',
+            style: const TextStyle(fontSize: 10, color: Color(0xFF91A4A9))),
           if (_referenceForPid(_selected.pid) case final reference?) ...[
             const SizedBox(height: 8),
-            Text(reference, style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),
+            Text('$reference [REFERENCE BASELINE]', style: const TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),
           ],
           const SizedBox(height: 16),
           Card(color: boostAlert ? const Color(0xFF3A171B) : const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: boostAlert ? const Color(0xFFFF5964) : colors.primary.withValues(alpha: 0.25), width: boostAlert ? 2 : 1)), child: Padding(
