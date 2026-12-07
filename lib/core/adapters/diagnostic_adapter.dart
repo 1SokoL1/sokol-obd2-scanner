@@ -116,9 +116,26 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     } on TimeoutException {
       // Do not send ATSP3 while a delayed K-Line reply may still be in flight.
       // Drain the adapter first so the fallback command cannot consume stale data.
-      await _resync();
+      try {
+        await _resync();
+      } catch (_) {
+        // A timed-out prompt cannot be trusted. Reopen TCP and reset the ELM
+        // before switching protocols, otherwise a stale reply can be misread.
+        await _resetElmForProtocolFallback();
+      }
       return '';
     }
+  }
+
+  Future<void> _resetElmForProtocolFallback() async {
+    await _closeSocket();
+    await _openSocket();
+    await _exchangeRaw('ATZ', const Duration(seconds: 3));
+    for (final command in ['ATE0', 'ATL0', 'ATS0', 'ATH0']) {
+      await _exchangeRaw(command, const Duration(seconds: 3));
+    }
+    _buffer.clear();
+    _isOutOfSync = false;
   }
 
   bool _isPid0100Response(String response) {
