@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/adapters/diagnostic_adapter.dart';
 import '../../core/protocol/obd_pid_parser.dart';
+import '../../core/services/live_data_poller.dart';
 
 class PidDefinition {
   const PidDefinition({required this.pid, required this.titleUa, required this.unit, required this.minY, required this.maxY, required this.formula});
@@ -43,88 +44,73 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   PidDefinition _selected = _pids.first;
   final List<FlSpot> _points = [];
   double _value = 0, _x = 0;
-  bool _polling = false, _alive = true, _hasValue = false;
+  bool _alive = true, _hasValue = false;
+  late final LiveDataPoller _poller;
+  final Map<String, String> _latestRaw = {};
   bool _usingAdapterVoltageFallback = false;
   String? _statusMessage;
 
-  // K-Line ECUs can take noticeably longer than CAN ECUs. Keep a quiet gap
-  // after each completed transaction instead of hammering the adapter.
-  static const Duration _successfulPollPause = Duration(milliseconds: 800);
-  static const Duration _failedPollPause = Duration(milliseconds: 1500);
+  @override
+  void initState() {
+    super.initState();
+    _poller = LiveDataPoller(widget.adapter);
+    _poller.start(
+      _handlePollData,
+      additionalPid: () => _selected.pid,
+      onError: (pid, error) {
+        if (mounted && _alive) {
+          setState(() => _statusMessage = 'Помилка читання $pid: $error');
+        }
+      },
+    );
+  }
 
   @override
-  void initState() { super.initState(); _poll(); }
+  void dispose() {
+    _alive = false;
+    _poller.stop();
+    super.dispose();
+  }
 
-  @override
-  void dispose() { _alive = false; super.dispose(); }
+  void _handlePollData(String pid, String raw) {
+    _latestRaw[pid] = raw;
+    if (!mounted || !_alive || pid != _selected.pid) return;
 
-  Future<void> _poll() async {
-    if (_polling) return;
-    _polling = true;
-    try {
-      while (_alive && mounted) {
-        if (!widget.adapter.isConnected) {
-          if (_statusMessage != 'Очікування підключення адаптера…') {
-            setState(() => _statusMessage = 'Очікування підключення адаптера…');
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 500));
-          continue;
-        }
-        final selected = _selected;
-        var nextPause = _successfulPollPause;
-        try {
-          final raw = await widget.adapter.sendCommand(
-            selected.pid == 'ATRV' ? 'ATRV' : selected.pid,
-            timeout: const Duration(seconds: 5),
-          );
-          var value = selected.pid == 'ATRV'
-              ? _parseAdapterVoltage(raw)
-              : parseObdPid(selected.pid, raw);
-          // Some Golf IV ECUs do not implement PID 0142; use adapter voltage.
-          var usingFallback = false;
-          if (selected.pid == '0142' && value == null) {
-            final adapterVoltage = await widget.adapter.sendCommand(
-              'ATRV',
-              timeout: const Duration(seconds: 3),
-            );
-            value = _parseAdapterVoltage(adapterVoltage);
-            usingFallback = value != null;
-          }
-          if (mounted && selected == _selected) {
-            if (value == null) {
-              setState(() {
-                _hasValue = false;
-                _usingAdapterVoltageFallback = false;
-                _statusMessage = 'ЕБУ не надав цей параметр. PID може не підтримуватися.';
-                _points.clear();
-                _x = 0;
-              });
-            } else {
-              final numericValue = value;
-              setState(() {
-                _value = numericValue;
-                _hasValue = true;
-                _usingAdapterVoltageFallback = usingFallback;
-                _statusMessage = usingFallback
-                    ? 'PID 0142 недоступний. Показано напругу, виміряну адаптером ELM327.'
-                    : null;
-                _x += 1;
-                _points.add(FlSpot(_x, numericValue));
-                if (_points.length > 50) _points.removeAt(0);
-              });
-            }
-          }
-        } catch (error) {
-          nextPause = _failedPollPause;
-          if (mounted && _alive) {
-            setState(() => _statusMessage = 'Помилка читання: $error');
-          }
-        }
-        // This loop awaits each complete ELM response before the next cycle.
-        // The driver queue also serializes all other screens/terminal commands.
-        await Future<void>.delayed(nextPause);
-      }
-    } finally { _polling = false; }
+    var value = pid == 'ATRV'
+        ? _parseAdapterVoltage(raw)
+        : parseObdPid(pid, raw);
+    var usingFallback = false;
+
+    // PID 0142 is not part of every ECU's supported set. The poller also
+    // samples ATRV in its slow group; use the latest adapter reading instead
+    // of inserting an extra blocking request into the high-priority cycle.
+    if (pid == '0142' && value == null) {
+      value = _parseAdapterVoltage(_latestRaw['ATRV'] ?? '');
+      usingFallback = value != null;
+    }
+
+    if (value == null) {
+      setState(() {
+        _hasValue = false;
+        _usingAdapterVoltageFallback = false;
+        _statusMessage = 'ЕБУ не надав цей параметр. PID може не підтримуватися.';
+        _points.clear();
+        _x = 0;
+      });
+      return;
+    }
+
+    setState(() {
+      _value = value!;
+      _hasValue = true;
+      _usingAdapterVoltageFallback = usingFallback;
+      _statusMessage = usingFallback
+          ? 'PID 0142 недоступний. Показано останню напругу, виміряну адаптером ELM327.'
+          : null;
+      _x += 1;
+      _points.add(FlSpot(_x, value!));
+      if (_points.length > 50) _points.removeAt(0);
+    });
   }
 
   double? _parseAdapterVoltage(String raw) {
