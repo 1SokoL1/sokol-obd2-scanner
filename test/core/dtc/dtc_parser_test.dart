@@ -12,7 +12,7 @@ void main() {
 
     test('decodes the same codes with K-Line header and spacing', () {
       final result = ObdDtcParser.parseMode03Response(
-        '48 6B 10 43 01 03 01 71\\r\\n>',
+        '48 6B 10 43 01 03 01 71\r\n>',
       );
       expect(result.isSuccess, isTrue);
       expect(result.codes, ['P0103', 'P0171']);
