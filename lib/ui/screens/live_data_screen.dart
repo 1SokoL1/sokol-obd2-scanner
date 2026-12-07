@@ -47,6 +47,11 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   bool _usingAdapterVoltageFallback = false;
   String? _statusMessage;
 
+  // K-Line ECUs can take noticeably longer than CAN ECUs. Keep a quiet gap
+  // after each completed transaction instead of hammering the adapter.
+  static const Duration _successfulPollPause = Duration(milliseconds: 800);
+  static const Duration _failedPollPause = Duration(milliseconds: 1500);
+
   @override
   void initState() { super.initState(); _poll(); }
 
@@ -66,6 +71,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
           continue;
         }
         final selected = _selected;
+        var nextPause = _successfulPollPause;
         try {
           final raw = await widget.adapter.sendCommand(
             selected.pid == 'ATRV' ? 'ATRV' : selected.pid,
@@ -109,11 +115,14 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             }
           }
         } catch (error) {
+          nextPause = _failedPollPause;
           if (mounted && _alive) {
             setState(() => _statusMessage = 'Помилка читання: $error');
           }
         }
-        await Future<void>.delayed(const Duration(milliseconds: 500));
+        // This loop awaits each complete ELM response before the next cycle.
+        // The driver queue also serializes all other screens/terminal commands.
+        await Future<void>.delayed(nextPause);
       }
     } finally { _polling = false; }
   }
