@@ -44,6 +44,21 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     _loadSavedVin();
   }
 
+  Map<String, String> _referenceRangesForEngine(String code) {
+    const ranges = {
+      'AGP': 'Атмосферний дизель SDI · наддув не застосовується',
+      'AQM': 'Атмосферний дизель SDI · наддув не застосовується',
+      'ALH': 'Орієнтир наддуву 190–210 кПа abs',
+      'ASV': 'Орієнтир наддуву 190–210 кПа abs',
+      'AXR': 'Орієнтир наддуву 200–215 кПа abs',
+      'ATD': 'Орієнтир наддуву 200–215 кПа abs',
+      'ASZ': 'Орієнтир наддуву 230–240 кПа abs',
+      'ARL': 'Орієнтир наддуву 245–255 кПа abs',
+    };
+    final value = ranges[code];
+    return value == null ? const {} : {'boost': value};
+  }
+
   bool _isValidVin(String value) =>
       RegExp(r'^[A-HJ-NPR-Z0-9]{17}$').hasMatch(value.trim().toUpperCase());
 
@@ -153,7 +168,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
 
       final profile = VehicleProfile(
         ecuVin: useEcuVin
-            ? ProfileValue(value: ecuVin, confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 / ECU VIN')
+            ? ProfileValue(value: ecuVin, confidence: DataConfidence.verifiedByEcu, source: 'ECU response · Mode 09 / UDS F190')
             : null,
         userVin: !useEcuVin && hasManualVin
             ? ProfileValue(value: manualVin, confidence: DataConfidence.userVerified, source: 'Ручний профіль')
@@ -161,6 +176,11 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         engineCode: _engineCode != 'Не вибрано'
             ? ProfileValue(value: _engineCode, confidence: DataConfidence.userVerified, source: 'Наклейка автомобіля')
             : null,
+        referenceRanges: ProfileValue(
+          value: _referenceRangesForEngine(_engineCode),
+          confidence: DataConfidence.referenceBaseline,
+          source: 'Довідкові межі SOKOL · не заводська карта ECU',
+        ),
         supportedPids: ecuIdentification?.supportedPidBitmapValid == true
             ? ProfileValue(value: ecuIdentification!.supportedPids, confidence: DataConfidence.verifiedByEcu, source: 'Mode 01 · 0100/0120')
             : null,
