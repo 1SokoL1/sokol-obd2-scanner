@@ -94,13 +94,41 @@ flutter analyze
 flutter run
 ```
 
-Для створення платформних каталогів, якщо їх ще немає:
+## Мережа та збірки Windows / Android / iOS
+
+Платформні каталоги та налаштування мережі генеруються/оновлюються скриптом:
 
 ```bash
-flutter create . --platforms=android,ios
+python3 tool/bootstrap_platforms.py
+flutter pub get
 ```
 
-Для iOS перевірте наявність `NSLocalNetworkUsageDescription` у `ios/Runner/Info.plist`, оскільки застосунок з'єднується з локальним Wi-Fi адаптером. Для Android у маніфесті має бути дозвіл `android.permission.INTERNET`.
+Скрипт створює Android, iOS і Windows scaffolding, якщо будь-якої з платформ бракує, та застосовує такі налаштування:
+
+- **Android** — `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` і `android:usesCleartextTraffic="true"` для локального TCP ELM327.
+- **iOS** — `NSLocalNetworkUsageDescription` і `NSAppTransportSecurity/NSAllowsLocalNetworking=true`. Під час першого підключення потрібно дозволити SOKOL доступ до локальної мережі в системному запиті.
+- **Windows** — звичайний TCP-клієнт; якщо Windows Firewall покаже запит для застосунку, дозвольте доступ у приватних мережах.
+
+### Команди збірки
+
+**Windows (на Windows):**
+```powershell
+flutter config --enable-windows-desktop
+flutter build windows --release
+```
+Готова автономна папка: `build\\windows\\x64\\runner\\Release\\`. Для перенесення копіюйте всю папку, не лише EXE.
+
+**Android:**
+```bash
+flutter build apk --release
+```
+APK: `build/app/outputs/flutter-apk/app-release.apk`.
+
+**iPhone / iOS:** потрібен macOS із Xcode або CI на macOS (у репозиторії налаштований GitHub Actions job для iOS). Для App Store потрібне окреме підписування та provisioning profile.
+
+### Важливо про Wi-Fi ELM327
+
+Адреса `192.168.0.10:35000` — налаштування за замовчуванням у програмі, а не підтверджена адреса кожного клона ELM327. Перевіряйте IP і порт свого адаптера. На Android деякі телефони перемикають маршрут на мобільні дані, якщо Wi-Fi адаптера не має інтернету. Для першого тесту вимкніть мобільні дані та функції автоматичного перемикання на мобільну мережу. Дозволи й cleartext налаштування самі по собі не прив'язують TCP-сокет до Wi-Fi інтерфейсу; програмну прив'язку до Wi-Fi потрібно реалізувати окремо через Android API/plugin.
 
 ## Межі поточної реалізації
 
