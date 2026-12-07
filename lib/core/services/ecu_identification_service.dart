@@ -98,7 +98,7 @@ class EcuIdentificationService {
       return values;
     }
 
-    final decoded = _decodeAscii(data).replaceAll(RegExp(r'[\\x00-\\x1F]+'), ' ').trim();
+    final decoded = _decodeAscii(data).replaceAll(RegExp(r'[\x00-\x1F]+'), ' ').trim();
     return decoded.isEmpty ? const [] : [decoded];
   }
 
