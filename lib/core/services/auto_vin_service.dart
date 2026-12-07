@@ -96,7 +96,7 @@ class AutoVinService {
     } catch (_) {}
 
     // Пріоритет: VIN з Mode 09, потім UDS F190, потім збережений профіль.
-    var ecuVin = VinResolver.parseValidVinFromEcu(rawEcuResponse);
+    final ecuVin = VinResolver.parseValidVinFromEcu(rawEcuResponse);
     String? udsVin;
 
     if (ecuVin == null) {
