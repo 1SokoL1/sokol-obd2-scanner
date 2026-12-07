@@ -421,6 +421,13 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                                   : 'MIL: ${_readiness!.milOn ? 'УВІМКНЕНО' : 'ВИМКНЕНО'} · DTC у пам’яті: ${_readiness!.storedDtcCount}',
                               style: TextStyle(fontSize: 12, color: _readiness?.milOn == true ? const Color(0xFFFF6972) : muted, fontWeight: FontWeight.w700),
                             ),
+                            if (_readiness != null) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                'Монітори ECU · B: 0x${_readiness!.supportedMonitorByteB.toRadixString(16).padLeft(2, '0').toUpperCase()} · C: 0x${_readiness!.incompleteMonitorByteC.toRadixString(16).padLeft(2, '0').toUpperCase()}',
+                                style: const TextStyle(fontSize: 10, color: Color(0xFF91A4A9)),
+                              ),
+                            ],
                           ],
                         ),
                       ),
