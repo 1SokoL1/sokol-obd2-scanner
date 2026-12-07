@@ -164,161 +164,467 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   Widget build(BuildContext context) {
     final connected = _adapter?.isConnected ?? false;
     final vehicle = _vehicle;
+    const accent = Color(0xFF35D39A);
+    const muted = Color(0xFF91A4A9);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('SOKOL OBD2')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Підключення ELM327 Wi-Fi',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _host,
-                    decoration: const InputDecoration(labelText: 'IP-адреса адаптера'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _port,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'TCP-порт'),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : (connected ? _disconnect : _connect),
-                    icon: Icon(connected ? Icons.link_off : Icons.wifi),
-                    label: Text(
-                      _busy
-                          ? 'Зачекайте…'
-                          : (connected ? 'Від’єднати адаптер' : 'Підключити та визначити авто'),
-                    ),
-                  ),
-                ],
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accent.withValues(alpha: 0.35)),
               ),
+              child: const Icon(Icons.radar_rounded, color: accent, size: 21),
             ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Профіль автомобіля',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Volkswagen Golf IV · 1.9 TDI · 2004 · 74 кВт',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _vinController,
-                    textCapitalization: TextCapitalization.characters,
-                    maxLength: 17,
-                    decoration: const InputDecoration(
-                      labelText: 'VIN автомобіля',
-                      hintText: 'Введіть 17 символів',
-                    ),
-                    onChanged: (value) {
-                      setState(() {
-                        _vinMessage = _isValidVin(value)
-                            ? 'Формат VIN правильний. Натисніть «Зберегти VIN».'
-                            : 'VIN має містити 17 символів (без I, O та Q).';
-                      });
-                    },
-                  ),
-                  FilledButton.icon(
-                    onPressed: _saveVin,
-                    icon: const Icon(Icons.save_outlined),
-                    label: const Text('Зберегти VIN'),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(_vinMessage, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Стан системи', style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text(_message),
-                  if (vehicle != null) ...[
-                    const Divider(),
-                    _info('VIN', vehicle.vin.isEmpty ? 'Не прочитано' : vehicle.vin),
-                    _info(
-                      'Джерело VIN',
-                      _vinSource == 'ecu'
-                          ? 'ECU автомобіля'
-                          : (_vinSource == 'manual' ? 'Введено вручну' : 'Невідоме'),
-                    ),
-                    _info('Марка', vehicle.make),
-                    _info('Модельний рік', vehicle.year == 0 ? 'Не визначено' : vehicle.year.toString()),
-                    _info(
-                      'Напруга АКБ',
-                      vehicle.batteryVoltage == 0
-                          ? 'Не отримано'
-                          : '${vehicle.batteryVoltage.toStringAsFixed(1)} В',
+            const SizedBox(width: 10),
+            const Text('SOKOL OBD2'),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: (connected ? accent : muted).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: (connected ? accent : muted).withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.circle, size: 8, color: connected ? accent : muted),
+                    const SizedBox(width: 7),
+                    Text(
+                      connected ? 'ONLINE' : 'OFFLINE',
+                      style: TextStyle(
+                        color: connected ? accent : muted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1,
+                      ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: connected
-                ? () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => LiveDataScreen(adapter: _adapter!)),
-                    )
-                : null,
-            icon: const Icon(Icons.show_chart),
-            label: const Text('Відкрити Live Data'),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: connected
-                ? () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => DtcScreen(adapter: _adapter!)),
-                    )
-                : null,
-            icon: const Icon(Icons.warning_amber_outlined),
-            label: const Text('Зчитати помилки DTC'),
-          ),
-          OutlinedButton(
-            onPressed: connected
-                ? () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => TerminalScreen(adapter: _adapter!)),
-                    )
-                : null,
-            child: const Text('Відкрити діагностичний термінал'),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Увага: стандартний ELM327 зазвичай читає двигун через OBD-II. Доступ до ABS, Airbag, панелі приладів, кодування та сервісних процедур Golf IV цим адаптером не гарантований.',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
         ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+            children: [
+              const Text(
+                'ПАНЕЛЬ КЕРУВАННЯ',
+                style: TextStyle(
+                  color: accent,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Діагностика автомобіля',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 26),
+              ),
+              const SizedBox(height: 5),
+              const Text('Професійний інструмент діагностики SOKOL', style: TextStyle(color: muted)),
+              const SizedBox(height: 18),
+
+              // Vehicle identity card
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF14251F),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: accent.withValues(alpha: 0.28)),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF18352B), Color(0xFF111B1E)],
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(Icons.directions_car_filled_rounded, color: accent, size: 27),
+                        ),
+                        const SizedBox(width: 13),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('ПОТОЧНИЙ АВТОМОБІЛЬ', style: TextStyle(color: Color(0xFF9AB8AA), fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w800)),
+                              SizedBox(height: 4),
+                              Text('Volkswagen Golf IV', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.verified_rounded, color: accent.withValues(alpha: 0.9), size: 22),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: const [
+                        _VehicleTag(label: '1.9 TDI'),
+                        _VehicleTag(label: '2004'),
+                        _VehicleTag(label: '74 кВт'),
+                        _VehicleTag(label: 'МКПП'),
+                      ],
+                    ),
+                    const SizedBox(height: 15),
+                    const Divider(color: Color(0xFF315044), height: 1),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(Icons.fingerprint, color: Color(0xFF9AB8AA), size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SelectableText(
+                            _vinController.text.trim().isEmpty ? 'VIN не задано' : _vinController.text.trim().toUpperCase(),
+                            style: const TextStyle(color: Color(0xFFD5E8DE), fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _saveVin,
+                          child: const Text('ЗБЕРЕГТИ', style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w900)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Connection panel
+              _SectionHeading(title: 'ПІДКЛЮЧЕННЯ', trailing: connected ? 'З’ЄДНАНО' : 'ОЧІКУЄ З’ЄДНАННЯ', active: connected),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF131D21),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFF293A40)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.wifi_tethering_rounded, color: accent, size: 20),
+                        const SizedBox(width: 9),
+                        const Expanded(child: Text('ELM327 Wi-Fi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                        Text('TCP', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final wide = constraints.maxWidth > 520;
+                        final fields = [
+                          SizedBox(
+                            width: wide ? (constraints.maxWidth - 12) * 0.68 : constraints.maxWidth,
+                            child: TextField(
+                              controller: _host,
+                              enabled: !connected && !_busy,
+                              decoration: const InputDecoration(labelText: 'IP-адреса адаптера', prefixIcon: Icon(Icons.lan_outlined)),
+                            ),
+                          ),
+                          SizedBox(
+                            width: wide ? (constraints.maxWidth - 12) * 0.32 : constraints.maxWidth,
+                            child: TextField(
+                              controller: _port,
+                              enabled: !connected && !_busy,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: 'TCP-порт', prefixIcon: Icon(Icons.settings_ethernet)),
+                            ),
+                          ),
+                        ];
+                        return Wrap(spacing: 12, runSpacing: 10, children: fields);
+                      },
+                    ),
+                    const SizedBox(height: 13),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : (connected ? _disconnect : _connect),
+                      icon: _busy
+                          ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Icon(connected ? Icons.link_off_rounded : Icons.wifi_rounded),
+                      label: Text(_busy ? 'ВИКОНУЄТЬСЯ ПІДКЛЮЧЕННЯ…' : (connected ? 'ВІД’ЄДНАТИ АДАПТЕР' : 'ПІДКЛЮЧИТИ ТА ВИЗНАЧИТИ АВТО')),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(_message, style: TextStyle(color: connected ? accent : muted, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              _SectionHeading(title: 'ДІАГНОСТИЧНІ МОДУЛІ', trailing: 'ОБЕРІТЬ ФУНКЦІЮ'),
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 850 ? 3 : (constraints.maxWidth >= 520 ? 2 : 1);
+                  final gap = 10.0;
+                  final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      SizedBox(
+                        width: width,
+                        child: _moduleCard(
+                          context,
+                          icon: Icons.monitor_heart_outlined,
+                          title: 'Live Data',
+                          subtitle: 'Поточні параметри та графіки',
+                          enabled: connected,
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveDataScreen(adapter: _adapter!))),
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: _moduleCard(
+                          context,
+                          icon: Icons.warning_amber_rounded,
+                          title: 'Помилки DTC',
+                          subtitle: 'Зчитування та очищення кодів',
+                          enabled: connected,
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DtcScreen(adapter: _adapter!))),
+                          warning: true,
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: _moduleCard(
+                          context,
+                          icon: Icons.terminal_rounded,
+                          title: 'Діагностичний термінал',
+                          subtitle: 'Ручне надсилання OBD-команд',
+                          enabled: connected,
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(adapter: _adapter!))),
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: _moduleCard(
+                          context,
+                          icon: Icons.directions_car_filled_outlined,
+                          title: 'Профіль авто',
+                          subtitle: 'VIN та ідентифікація автомобіля',
+                          enabled: true,
+                          onTap: () => _showVehicleProfile(context),
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: _moduleCard(
+                          context,
+                          icon: Icons.build_circle_outlined,
+                          title: 'Сервісні функції',
+                          subtitle: 'Обслуговування та адаптації',
+                          enabled: false,
+                          onTap: () {},
+                          comingSoon: true,
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: _moduleCard(
+                          context,
+                          icon: Icons.settings_outlined,
+                          title: 'Налаштування',
+                          subtitle: 'Параметри сканера',
+                          enabled: true,
+                          onTap: () => _showSettings(context),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF11191D),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF29383D)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline_rounded, color: Color(0xFF8EA3A8), size: 18),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Стандартний ELM327 зазвичай забезпечує доступ до OBD-II системи двигуна. Доступ до ABS, Airbag, коробки передач, кодування та спеціальних процедур VAG залежить від адаптера й підтримки конкретного блока.',
+                        style: TextStyle(color: Color(0xFF8EA3A8), fontSize: 11, height: 1.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Center(
+                child: Text('SOKOL OBD2  •  DIAGNOSTIC PLATFORM  •  v0.1.0',
+                  style: TextStyle(color: Color(0xFF53666C), fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
+  Widget _moduleCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool enabled,
+    required VoidCallback onTap,
+    bool warning = false,
+    bool comingSoon = false,
+  }) {
+    final accent = warning ? const Color(0xFFFFC36A) : const Color(0xFF35D39A);
+    return Opacity(
+      opacity: enabled ? 1 : 0.48,
+      child: Material(
+        color: const Color(0xFF131D21),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 112),
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF293A40)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
+                      child: Icon(icon, color: accent, size: 21),
+                    ),
+                    const Spacer(),
+                    if (comingSoon)
+                      const Text('СКОРО', style: TextStyle(color: Color(0xFF84979C), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))
+                    else
+                      Icon(Icons.arrow_outward_rounded, color: enabled ? const Color(0xFF82979C) : const Color(0xFF53666C), size: 17),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                const SizedBox(height: 4),
+                Text(subtitle, style: const TextStyle(color: Color(0xFF84979C), fontSize: 11)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showVehicleProfile(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF131D21),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('ПРОФІЛЬ АВТОМОБІЛЯ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              const SizedBox(height: 14),
+              const Text('Volkswagen Golf IV · 1.9 TDI · 2004 · 74 кВт'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _vinController,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 17,
+                decoration: const InputDecoration(labelText: 'VIN автомобіля', prefixIcon: Icon(Icons.fingerprint)),
+                onChanged: (_) => setState(() {}),
+              ),
+              Text(_vinMessage, style: const TextStyle(color: Color(0xFF91A4A9), fontSize: 12)),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: _saveVin, icon: const Icon(Icons.save_outlined), label: const Text('ЗБЕРЕГТИ VIN')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSettings(BuildContext context) {
+    showAboutDialog(
+      context: context,
+      applicationName: 'SOKOL OBD2',
+      applicationVersion: '0.1.0',
+      applicationLegalese: 'Професійна діагностична платформа. Темна тема активна.',
+    );
+  }
+}
+
+class _VehicleTag extends StatelessWidget {
+  const _VehicleTag({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF244638),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF37634E)),
+        ),
+        child: Text(label, style: const TextStyle(color: Color(0xFFC5E7D4), fontSize: 11, fontWeight: FontWeight.w700)),
+      );
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.title, this.trailing, this.active = false});
+  final String title;
+  final String? trailing;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(child: Text(title, style: const TextStyle(color: Color(0xFFA9BABE), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.35))),
+          if (trailing != null)
+            Text(trailing!, style: TextStyle(color: active ? const Color(0xFF35D39A) : const Color(0xFF73878C), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        ],
+      );
+  }
   Widget _info(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
