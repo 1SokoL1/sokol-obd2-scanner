@@ -114,6 +114,9 @@ class Elm327WifiDriver implements DiagnosticAdapter {
     try {
       return await _exchangeRaw('0100', timeout);
     } on TimeoutException {
+      // Do not send ATSP3 while a delayed K-Line reply may still be in flight.
+      // Drain the adapter first so the fallback command cannot consume stale data.
+      await _resync();
       return '';
     }
   }
