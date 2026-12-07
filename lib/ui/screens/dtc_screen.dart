@@ -49,8 +49,9 @@ class _DtcScreenState extends State<DtcScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Очистити помилки?'),
         content: const Text(
-          'Команда Mode 04 очистить emissions-related DTC та може скинути Check Engine. '
-          'Спочатку збережіть коди й усуньте причину несправності. Продовжити?',
+          'Перед очищенням увімкніть запалювання та заглушіть двигун. '
+          'Команда Mode 04 очистить emissions-related DTC і може скинути Check Engine. '
+          'Спочатку збережіть коди та усуньте причину несправності. Продовжити?',
         ),
         actions: [
           TextButton(
@@ -92,7 +93,7 @@ class _DtcScreenState extends State<DtcScreen> {
   Widget build(BuildContext context) {
     final result = _result;
     return Scaffold(
-      appBar: AppBar(title: const Text('DTC — помилки автомобіля')),
+      appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('ПОМИЛКИ DTC'), Text('ДІАГНОСТИКА ТА СТАНИ НЕСПРАВНОСТЕЙ', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF91A4A9)))])),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -103,7 +104,7 @@ class _DtcScreenState extends State<DtcScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Зчитування помилок ECU',
+                    'СКАНУВАННЯ БЛОКА КЕРУВАННЯ',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),

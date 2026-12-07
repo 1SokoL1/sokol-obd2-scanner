@@ -30,6 +30,10 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   StreamSubscription<List<int>>? _subscription;
   final StringBuffer _buffer = StringBuffer();
   Completer<String>? _pending;
+  // Single serialized command lane. Each transaction owns the socket until
+  // _exchangeRaw receives the ELM prompt ('>') or times out and recovery runs.
+  // The tail is always converted back to a successful Future so one failed
+  // command never permanently blocks all commands queued behind it.
   Future<void> _queue = Future<void>.value();
   bool _isOutOfSync = false;
   bool _isDraining = false;
@@ -76,9 +80,73 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   }
 
   Future<void> _initializeAdapter() async {
-    for (final command in ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP0']) {
-      await _exchangeRaw(command, const Duration(seconds: 8));
+    // Basic ELM reset and predictable response formatting.
+    await _exchangeRaw('ATZ', const Duration(seconds: 3));
+    for (final command in ['ATE0', 'ATL0', 'ATS0', 'ATH0']) {
+      await _exchangeRaw(command, const Duration(seconds: 3));
     }
+
+    // Golf IV K-Line: prefer KWP2000 Fast Init (ELM protocol 5),
+    // then fall back to ISO 9141-2 (ELM protocol 3).
+    if (!await initElmForGolf4()) {
+      throw StateError(
+        'ЕБУ не відповів на стандартний OBD-II запит 0100 через KWP2000 або ISO 9141-2. На окремих ранніх Golf IV 1.9 TDI/SDI може використовуватися VAG KWP1281; цей ELM327-драйвер поки не реалізує KWP1281. Відсутність відповіді 0100 сама по собі не доводить несправність адаптера чи ЕБУ.',
+      );
+    }
+  }
+
+  /// Initializes the ELM327 for the Golf IV K-Line OBD-II connection.
+  /// The first 0100 request triggers the ECU protocol initialization.
+  Future<bool> initElmForGolf4() async {
+    await _exchangeRaw('ATSP5', const Duration(seconds: 3));
+    var response = await _tryPid0100(const Duration(seconds: 10));
+
+    if (!_isPid0100Response(response)) {
+      await _exchangeRaw('ATSP3', const Duration(seconds: 3));
+      response = await _tryPid0100(const Duration(seconds: 12));
+    }
+
+    if (!_isPid0100Response(response)) return false;
+
+    // ELM timing units are approximately 4 ms; 0x32 is about 200 ms.
+    await _exchangeRaw('ATST32', const Duration(seconds: 3));
+    await _exchangeRaw('ATAT1', const Duration(seconds: 3));
+    return true;
+  }
+
+  Future<String> _tryPid0100(Duration timeout) async {
+    try {
+      return await _exchangeRaw('0100', timeout);
+    } on TimeoutException {
+      // Do not send ATSP3 while a delayed K-Line reply may still be in flight.
+      // Drain the adapter first so the fallback command cannot consume stale data.
+      try {
+        await _resync();
+      } catch (_) {
+        // A timed-out prompt cannot be trusted. Reopen TCP and reset the ELM
+        // before switching protocols, otherwise a stale reply can be misread.
+        await _resetElmForProtocolFallback();
+      }
+      return '';
+    }
+  }
+
+  Future<void> _resetElmForProtocolFallback() async {
+    await _closeSocket();
+    await _openSocket();
+    await _exchangeRaw('ATZ', const Duration(seconds: 3));
+    for (final command in ['ATE0', 'ATL0', 'ATS0', 'ATH0']) {
+      await _exchangeRaw(command, const Duration(seconds: 3));
+    }
+    _buffer.clear();
+    _isOutOfSync = false;
+  }
+
+  bool _isPid0100Response(String response) {
+    final normalized = response
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^0-9A-F]'), '');
+    return normalized.contains('4100');
   }
 
   void _onData(List<int> bytes) {
@@ -233,6 +301,9 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   }
 
   @override
+  /// Enqueues one ELM transaction. A later command cannot write to the TCP
+  /// socket until this command has completed at the ELM '>' prompt and any
+  /// required timeout recovery has finished.
   Future<String> sendCommand(String command, {Duration timeout = const Duration(seconds: 4)}) {
     _checkSafety(command);
     final task = _queue.then((_) async {

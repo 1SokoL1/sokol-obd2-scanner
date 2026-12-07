@@ -61,7 +61,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text('SOKOL OBD2 — Термінал'),
+          title: const Text('ДІАГНОСТИЧНИЙ ТЕРМІНАЛ'),
           actions: [
             IconButton(
               tooltip: 'Очистити журнал',
@@ -129,8 +129,9 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF101714),
-                      borderRadius: BorderRadius.circular(12),
+                      color: const Color(0xFF0B1114),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFF293A40)),
                     ),
                     padding: const EdgeInsets.all(12),
                     child: _log.isEmpty

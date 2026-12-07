@@ -3,6 +3,21 @@ import 'package:sokol_obd2_scanner/core/dtc/dtc_parser.dart';
 
 void main() {
   group('ObdDtcParser Mode 03', () {
+
+    test('decodes the Golf IV example 4301030171 into P0103 and P0171', () {
+      final result = ObdDtcParser.parseMode03Response('4301030171');
+      expect(result.isSuccess, isTrue);
+      expect(result.codes, ['P0103', 'P0171']);
+    });
+
+    test('decodes the same codes with K-Line header and spacing', () {
+      final result = ObdDtcParser.parseMode03Response(
+        '48 6B 10 43 01 03 01 71\r\n>',
+      );
+      expect(result.isSuccess, isTrue);
+      expect(result.codes, ['P0103', 'P0171']);
+    });
+
     test('parses standard codes and ignores empty slots', () {
       const raw = '43 01 02 11 28 00 00\r\n>';
       final result = ObdDtcParser.parseMode03Response(raw);
