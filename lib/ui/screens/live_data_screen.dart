@@ -84,7 +84,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('SOKOL • Live Data')),
+      appBar: AppBar(title: const Text('LIVE DATA'), subtitle: const Text('ПОТОЧНІ ПАРАМЕТРИ ДВИГУНА')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -95,17 +95,19 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             onChanged: _select,
           ),
           const SizedBox(height: 16),
-          Card(color: colors.primaryContainer, child: Padding(
+          Card(color: const Color(0xFF14251F), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: colors.primary.withValues(alpha: 0.25))), child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(children: [
-              Text(_selected.titleUa),
+              Text(_selected.titleUa.toUpperCase(), style: const TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text('${_value.toStringAsFixed(1)} ${_selected.unit}',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: colors.onPrimaryContainer)),
             ]),
           )),
           const SizedBox(height: 16),
-          Expanded(child: _points.length < 2 ? const Center(child: Text('Очікування відповіді від ЕБУ…')) : LineChart(LineChartData(
+          const Text('ГРАФІК У РЕАЛЬНОМУ ЧАСІ', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w900, color: Color(0xFF91A4A9))),
+          const SizedBox(height: 10),
+          Expanded(child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF131D21), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF293A40))), child: _points.length < 2 ? const Center(child: Text('Очікування відповіді від ЕБУ…')) : LineChart(LineChartData(
             minY: _selected.minY, maxY: _selected.maxY,
             gridData: const FlGridData(show: true),
             borderData: FlBorderData(show: true),
@@ -119,7 +121,8 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
               dotData: const FlDotData(show: false),
               belowBarData: BarAreaData(show: true, color: colors.primary.withValues(alpha: 0.12)),
             )],
-          ))),
+          )))),
+          const SizedBox(height: 10),
           Text(widget.adapter.isConnected ? 'Підключено: ${widget.adapter.name}' : 'З’єднання з адаптером втрачено.'),
         ]),
       ),
