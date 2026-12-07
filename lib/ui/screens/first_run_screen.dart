@@ -161,16 +161,14 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         engineCode: _engineCode != 'Не вибрано'
             ? ProfileValue(value: _engineCode, confidence: DataConfidence.userVerified, source: 'Наклейка автомобіля')
             : null,
-        supportedPids: ProfileValue(
-          value: ecuIdentification?.supportedPids ?? <String>{},
-          confidence: DataConfidence.verifiedByEcu,
-          source: 'Mode 01 · 0100/0120',
-        ),
+        supportedPids: ecuIdentification?.supportedPidBitmapValid == true
+            ? ProfileValue(value: ecuIdentification!.supportedPids, confidence: DataConfidence.verifiedByEcu, source: 'Mode 01 · 0100/0120')
+            : null,
         supportedPidBitmapValid: ecuIdentification?.supportedPidBitmapValid ?? false,
-        calibrationIds: ProfileValue(value: ecuIdentification?.calibrationIds ?? const [], confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 0904'),
-        cvns: ProfileValue(value: ecuIdentification?.cvns ?? const [], confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 0906'),
-        ecuNames: ProfileValue(value: ecuIdentification?.ecuNames ?? const [], confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 090A'),
-        adapterBatteryVoltage: ProfileValue(value: detected.batteryVoltage, confidence: DataConfidence.verifiedByEcu, source: 'ELM327 · ATRV'),
+        calibrationIds: (ecuIdentification?.calibrationIds.isNotEmpty ?? false) ? ProfileValue(value: ecuIdentification!.calibrationIds, confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 0904') : null,
+        cvns: (ecuIdentification?.cvns.isNotEmpty ?? false) ? ProfileValue(value: ecuIdentification!.cvns, confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 0906') : null,
+        ecuNames: (ecuIdentification?.ecuNames.isNotEmpty ?? false) ? ProfileValue(value: ecuIdentification!.ecuNames, confidence: DataConfidence.verifiedByEcu, source: 'Mode 09 · 090A') : null,
+        adapterBatteryVoltage: detected.batteryVoltage > 0 ? ProfileValue(value: detected.batteryVoltage, confidence: DataConfidence.verifiedByEcu, source: 'ELM327 · ATRV') : null,
       );
 
       if (!mounted) return;
