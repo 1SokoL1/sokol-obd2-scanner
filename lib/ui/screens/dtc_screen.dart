@@ -49,8 +49,9 @@ class _DtcScreenState extends State<DtcScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Очистити помилки?'),
         content: const Text(
-          'Команда Mode 04 очистить emissions-related DTC та може скинути Check Engine. '
-          'Спочатку збережіть коди й усуньте причину несправності. Продовжити?',
+          'Перед очищенням увімкніть запалювання та заглушіть двигун. '
+          'Команда Mode 04 очистить emissions-related DTC і може скинути Check Engine. '
+          'Спочатку збережіть коди та усуньте причину несправності. Продовжити?',
         ),
         actions: [
           TextButton(
