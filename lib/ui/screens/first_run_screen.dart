@@ -365,11 +365,13 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: const [
-                        _VehicleTag(label: '1.9 TDI'),
-                        _VehicleTag(label: '2004'),
-                        _VehicleTag(label: '74 кВт'),
-                        _VehicleTag(label: 'МКПП'),
+                      children: [
+                        _VehicleTag(label: _engineCode == 'Не вибрано' ? 'Двигун не підтверджено' : _engineCode),
+                        const _VehicleTag(label: '2004 · профіль'),
+                        const _VehicleTag(label: '74 кВт · профіль'),
+                        const _VehicleTag(label: 'МКПП · профіль'),
+                        if (vehicle.batteryVoltage > 0)
+                          _VehicleTag(label: '${vehicle.batteryVoltage.toStringAsFixed(1)} В · ELM327'),
                       ],
                     ),
                     const SizedBox(height: 15),
@@ -381,10 +383,12 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: SelectableText(
-                            _vinController.text.trim().isEmpty ? 'VIN не задано' : _vinController.text.trim().toUpperCase(),
+                            vehicle.vin.isEmpty ? 'VIN не задано' : vehicle.vin,
                             style: const TextStyle(color: Color(0xFFD5E8DE), fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1),
                           ),
                         ),
+                        Text(_vinSource == 'ecu' ? '[ECU]' : (_vinSource == 'manual' ? '[USER VERIFIED]' : '[НЕ ПІДТВЕРДЖЕНО]'),
+                          style: const TextStyle(color: Color(0xFF91A4A9), fontSize: 9, fontWeight: FontWeight.w800)),
                         TextButton(
                           onPressed: _saveVin,
                           child: const Text('ЗБЕРЕГТИ', style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w900)),
