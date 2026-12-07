@@ -57,7 +57,14 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     if (_polling) return;
     _polling = true;
     try {
-      while (_alive && mounted && widget.adapter.isConnected) {
+      while (_alive && mounted) {
+        if (!widget.adapter.isConnected) {
+          if (_statusMessage != 'Очікування підключення адаптера…') {
+            setState(() => _statusMessage = 'Очікування підключення адаптера…');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          continue;
+        }
         final selected = _selected;
         try {
           final raw = await widget.adapter.sendCommand(
@@ -114,7 +121,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   double? _parseAdapterVoltage(String raw) {
     final match = RegExp(r'([0-9]+(?:\.[0-9]+)?)\s*V?', caseSensitive: false)
         .firstMatch(raw.replaceAll('>', '').trim());
-    return double.tryParse(match?.group(1) ?? '');
+    final voltage = double.tryParse(match?.group(1) ?? '');
+    if (voltage == null || voltage < 5 || voltage > 20) return null;
+    return voltage;
   }
 
   void _select(PidDefinition? pid) {
