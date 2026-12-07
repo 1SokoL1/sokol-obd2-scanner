@@ -61,9 +61,17 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             selected.pid == 'ATRV' ? 'ATRV' : selected.pid,
             timeout: const Duration(seconds: 5),
           );
-          final value = selected.pid == 'ATRV'
+          var value = selected.pid == 'ATRV'
               ? _parseAdapterVoltage(raw)
               : parseObdPid(selected.pid, raw);
+          // Some Golf IV ECUs do not implement PID 0142; use adapter voltage.
+          if (selected.pid == '0142' && value == null) {
+            final adapterVoltage = await widget.adapter.sendCommand(
+              'ATRV',
+              timeout: const Duration(seconds: 3),
+            );
+            value = _parseAdapterVoltage(adapterVoltage);
+          }
           if (value != null && mounted && selected == _selected) {
             setState(() {
               _value = value;
