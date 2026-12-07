@@ -30,6 +30,10 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   StreamSubscription<List<int>>? _subscription;
   final StringBuffer _buffer = StringBuffer();
   Completer<String>? _pending;
+  // Single serialized command lane. Each transaction owns the socket until
+  // _exchangeRaw receives the ELM prompt ('>') or times out and recovery runs.
+  // The tail is always converted back to a successful Future so one failed
+  // command never permanently blocks all commands queued behind it.
   Future<void> _queue = Future<void>.value();
   bool _isOutOfSync = false;
   bool _isDraining = false;
@@ -297,6 +301,9 @@ class Elm327WifiDriver implements DiagnosticAdapter {
   }
 
   @override
+  /// Enqueues one ELM transaction. A later command cannot write to the TCP
+  /// socket until this command has completed at the ELM '>' prompt and any
+  /// required timeout recovery has finished.
   Future<String> sendCommand(String command, {Duration timeout = const Duration(seconds: 4)}) {
     _checkSafety(command);
     final task = _queue.then((_) async {
