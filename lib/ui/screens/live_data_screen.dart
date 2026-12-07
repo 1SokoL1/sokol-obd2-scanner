@@ -84,7 +84,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('LIVE DATA'), subtitle: const Text('ПОТОЧНІ ПАРАМЕТРИ ДВИГУНА')),
+      appBar: AppBar(title: const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('LIVE DATA'), Text('ПОТОЧНІ ПАРАМЕТРИ ДВИГУНА', style: TextStyle(fontSize: 9, letterSpacing: 1.1, color: Color(0xFF91A4A9)))])),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
