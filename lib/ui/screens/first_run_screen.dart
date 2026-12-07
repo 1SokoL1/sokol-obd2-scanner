@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/adapters/diagnostic_adapter.dart';
 import '../../core/services/auto_vin_service.dart';
+import '../../core/protocol/readiness_parser.dart';
 import 'dtc_screen.dart';
 import 'live_data_screen.dart';
 import 'terminal_screen.dart';
@@ -16,6 +17,8 @@ class FirstRunScreen extends StatefulWidget {
 
 class _FirstRunScreenState extends State<FirstRunScreen> {
   static const _vinPreferenceKey = 'sokol.vehicle.vin';
+  static const _enginePreferenceKey = 'sokol.vehicle.engine_code';
+  static const _engineCodes = ['Не вибрано', 'AGP', 'AQM', 'ALH', 'ASV', 'AXR', 'ATD', 'ASZ', 'ARL'];
 
   final _host = TextEditingController(text: '192.168.0.10');
   final _port = TextEditingController(text: '35000');
@@ -24,6 +27,9 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   Elm327WifiDriver? _adapter;
   DetectedVehicle? _vehicle;
   bool _busy = false;
+  String _engineCode = 'Не вибрано';
+  ReadinessStatus? _readiness;
+  String? _readinessMessage;
   String _vinSource = 'manual';
   String _vinMessage = 'VIN із фото технічного номера. Збережіть його у профілі.';
   String _message = 'Підключіть пристрій до Wi-Fi мережі адаптера перед початком.';
@@ -40,8 +46,12 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   Future<void> _loadSavedVin() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_vinPreferenceKey);
+    final savedEngine = prefs.getString(_enginePreferenceKey);
     if (!mounted) return;
 
+    if (savedEngine != null && _engineCodes.contains(savedEngine)) {
+      _engineCode = savedEngine;
+    }
     if (saved != null && _isValidVin(saved)) {
       setState(() {
         _vinController.text = saved;
@@ -106,6 +116,15 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       });
 
       final detected = await AutoVinService(adapter).identifyVehicle();
+      ReadinessStatus? readiness;
+      String? readinessMessage;
+      try {
+        final readinessRaw = await adapter.sendCommand('0101', timeout: const Duration(seconds: 5));
+        readiness = parseReadinessPid0101(readinessRaw);
+        if (readiness == null) readinessMessage = 'ЕБУ не надав коректну відповідь PID 0101.';
+      } catch (error) {
+        readinessMessage = 'Readiness PID 0101 недоступний: $error';
+      }
       final manualVin = _vinController.text.trim().toUpperCase();
       final hasManualVin = _isValidVin(manualVin);
       final useEcuVin = detected.vin.length == 17;
@@ -122,6 +141,8 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       if (!mounted) return;
       setState(() {
         _vehicle = vehicle;
+        _readiness = readiness;
+        _readinessMessage = readinessMessage;
         _vinSource = useEcuVin ? 'ecu' : (hasManualVin ? 'manual' : 'unknown');
         _message = useEcuVin
             ? 'Автомобіль розпізнано за VIN, отриманим з ECU.'
@@ -147,6 +168,8 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     setState(() {
       _adapter = null;
       _vehicle = null;
+      _readiness = null;
+      _readinessMessage = null;
       _message = 'Адаптер від’єднано.';
     });
   }
@@ -378,6 +401,34 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
               ),
               const SizedBox(height: 20),
 
+              Card(
+                color: const Color(0xFF131D21),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Icon(Icons.engineering_outlined, color: _readiness?.milOn == true ? const Color(0xFFFF5964) : accent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('САМОКОНТРОЛЬ ЕБУ · PID 0101', style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 4),
+                            Text(
+                              _readiness == null
+                                  ? (_readinessMessage ?? 'Статус MIL очікує підключення')
+                                  : 'MIL: ${_readiness!.milOn ? 'УВІМКНЕНО' : 'ВИМКНЕНО'} · Активних DTC: ${_readiness!.storedDtcCount}',
+                              style: TextStyle(fontSize: 12, color: _readiness?.milOn == true ? const Color(0xFFFF6972) : muted, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               _SectionHeading(title: 'ДІАГНОСТИЧНІ МОДУЛІ', trailing: 'ОБЕРІТЬ ФУНКЦІЮ'),
               const SizedBox(height: 10),
               LayoutBuilder(
@@ -565,7 +616,22 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
             children: [
               const Text('ПРОФІЛЬ АВТОМОБІЛЯ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2)),
               const SizedBox(height: 14),
-              const Text('Volkswagen Golf IV · 1.9 TDI · 2004 · 74 кВт'),
+              const Text('Volkswagen Golf IV · 1.9 TDI / SDI · 2004'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _engineCode,
+                decoration: const InputDecoration(labelText: 'Код двигуна'),
+                items: _engineCodes.map((code) => DropdownMenuItem(value: code, child: Text(code))).toList(),
+                onChanged: (code) async {
+                  if (code == null) return;
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString(_enginePreferenceKey, code);
+                  if (mounted) setState(() => _engineCode = code);
+                },
+              ),
+              const SizedBox(height: 6),
+              const Text('Код двигуна шукайте на наклейці в багажнику біля запасного колеса або на кожусі ременя ГРМ.', style: TextStyle(color: Color(0xFF91A4A9), fontSize: 11)),
+              const SizedBox(height: 12),
               const SizedBox(height: 12),
               TextField(
                 controller: _vinController,
