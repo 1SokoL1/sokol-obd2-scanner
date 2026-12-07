@@ -79,7 +79,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   }
 
   double? _parseAdapterVoltage(String raw) {
-    final match = RegExp(r'([0-9]+(?:\\.[0-9]+)?)\\s*V?', caseSensitive: false)
+    final match = RegExp(r'([0-9]+(?:\.[0-9]+)?)\s*V?', caseSensitive: false)
         .firstMatch(raw.replaceAll('>', '').trim());
     return double.tryParse(match?.group(1) ?? '');
   }
@@ -143,7 +143,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
 /// Parses a Mode 01 PID response after removing ELM prompts and status text.
 double? parseObdPid(String pid, String rawResponse) {
   final withoutStatus = rawResponse
-      .replaceAll(RegExp(r'SEARCHING\\.{0,3}', caseSensitive: false), '')
+      .replaceAll(RegExp(r'SEARCHING\.{0,3}', caseSensitive: false), '')
       .replaceAll('>', '');
   final clean = withoutStatus.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
   final normalizedPid = pid.toUpperCase();
