@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/adapters/diagnostic_adapter.dart';
 import '../../core/services/auto_vin_service.dart';
 import '../../core/protocol/readiness_parser.dart';
+import '../../core/services/ecu_identification_service.dart';
 import 'dtc_screen.dart';
 import 'live_data_screen.dart';
 import 'terminal_screen.dart';
@@ -30,6 +31,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   String _engineCode = 'Не вибрано';
   ReadinessStatus? _readiness;
   String? _readinessMessage;
+  EcuIdentification? _ecuIdentification;
   String _vinSource = 'manual';
   String _vinMessage = 'VIN із фото технічного номера. Збережіть його у профілі.';
   String _message = 'Підключіть пристрій до Wi-Fi мережі адаптера перед початком.';
@@ -117,6 +119,12 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
 
       final detected = await AutoVinService(adapter).identifyVehicle();
       ReadinessStatus? readiness;
+      EcuIdentification? ecuIdentification;
+      try {
+        ecuIdentification = await EcuIdentificationService(adapter).identify();
+      } catch (_) {
+        // ECU identity extensions are optional; keep the OBD connection alive.
+      }
       String? readinessMessage;
       try {
         final readinessRaw = await adapter.sendCommand('0101', timeout: const Duration(seconds: 5));
@@ -143,6 +151,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         _vehicle = vehicle;
         _readiness = readiness;
         _readinessMessage = readinessMessage;
+        _ecuIdentification = ecuIdentification;
         _vinSource = useEcuVin ? 'ecu' : (hasManualVin ? 'manual' : 'unknown');
         _message = useEcuVin
             ? 'Автомобіль розпізнано за VIN, отриманим з ECU.'
@@ -170,6 +179,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       _vehicle = null;
       _readiness = null;
       _readinessMessage = null;
+      _ecuIdentification = null;
       _message = 'Адаптер від’єднано.';
     });
   }
@@ -435,6 +445,37 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                   ),
                 ),
               ),
+              Card(
+                color: const Color(0xFF131D21),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('ІДЕНТИФІКАЦІЯ ЕБУ · MODE 01 / 09',
+                        style: TextStyle(fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 8),
+                      Text('Підтримувані PID: ${_ecuIdentification?.supportedPids.length ?? 0}',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF35D39A), fontWeight: FontWeight.w700)),
+                      if (_ecuIdentification?.calibrationIds.isNotEmpty == true)
+                        _ecuInfoRow('CALID [ECU]', _ecuIdentification!.calibrationIds.join(', ')),
+                      if (_ecuIdentification?.cvns.isNotEmpty == true)
+                        _ecuInfoRow('CVN [ECU]', _ecuIdentification!.cvns.join(', ')),
+                      if (_ecuIdentification?.ecuNames.isNotEmpty == true)
+                        _ecuInfoRow('ECU NAME [ECU]', _ecuIdentification!.ecuNames.join(', ')),
+                      if (_ecuIdentification?.calibrationIds.isEmpty ?? true)
+                        const Text('CALID не надано стандартним Mode 09. Для частини VAG EDC15 потрібне окреме VAG-читання.',
+                          style: TextStyle(fontSize: 11, color: Color(0xFF91A4A9))),
+                      if (_ecuIdentification?.notes.isNotEmpty == true)
+                        Text(_ecuIdentification!.notes.join('\\n'),
+                          style: const TextStyle(fontSize: 10, color: Color(0xFF91A4A9))),
+                      const SizedBox(height: 4),
+                      const Text('Джерело: [ECU] — відповідь блока керування. Код двигуна у профілі має статус [Профіль] і не замінює ідентифікацію ЕБУ.',
+                        style: TextStyle(fontSize: 10, color: Color(0xFF91A4A9))),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               _SectionHeading(title: 'ДІАГНОСТИЧНІ МОДУЛІ', trailing: 'ОБЕРІТЬ ФУНКЦІЮ'),
               const SizedBox(height: 10),
@@ -455,7 +496,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
                           title: 'Live Data',
                           subtitle: 'Поточні параметри та графіки',
                           enabled: connected,
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveDataScreen(adapter: _adapter!))),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveDataScreen(adapter: _adapter!, supportedPids: _ecuIdentification?.supportedPids))),
                         ),
                       ),
                       SizedBox(
@@ -552,6 +593,17 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       ),
     );
   }
+
+  Widget _ecuInfoRow(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Color(0xFF91A4A9), fontSize: 10))),
+            Expanded(child: SelectableText(value, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+          ],
+        ),
+      );
 
   Widget _moduleCard(
     BuildContext context, {
