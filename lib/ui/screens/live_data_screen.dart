@@ -214,14 +214,17 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     return voltage;
   }
 
-  String? _referenceForPid(String pid) => switch (pid) {
-    '010C' => 'Орієнтир для прогрітого двигуна на холостому ходу: приблизно 860–903 об/хв. Точне значення залежить від коду двигуна та ECU.',
-    '0105' => 'Після повного прогрівання орієнтир температури ОР: приблизно 85–92 °C. Перевіряйте фактичне значення G62.',
-    '0110' => _mafReference(),
-    '010B' => _boostReference(),
-    '010F' => 'Показує температуру повітря на впуску. Після інтеркулера температура змінюється залежно від навантаження та погоди.',
-    _ => null,
-  };
+  String? _referenceForPid(String pid) {
+    final baseline = widget.profile?.referenceRanges.value ?? const <String, String>{};
+    return switch (pid) {
+      '010C' => baseline['rpm_idle'] ?? 'Орієнтир для прогрітого двигуна на холостому ходу: приблизно 860–903 об/хв. Точне значення залежить від коду двигуна та ECU.',
+      '0105' => baseline['coolant_warm'] ?? 'Після повного прогрівання орієнтир температури ОР: приблизно 85–92 °C. Перевіряйте фактичне значення G62.',
+      '0110' => baseline['maf_idle'] ?? _mafReference(),
+      '010B' => baseline['boost'] ?? _boostReference(),
+      '010F' => baseline['iat'] ?? 'Показує температуру повітря на впуску. Після інтеркулера температура змінюється залежно від навантаження та погоди.',
+      _ => null,
+    };
+  }
 
   String _mafReference() {
     const ranges = {
@@ -284,9 +287,11 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             items: _availablePids.map((p) => DropdownMenuItem(value: p, child: Text(p.titleUa))).toList(),
             onChanged: _select,
           ),
-          Text(widget.supportedPidBitmapValid && _selected.pid.startsWith('01')
-              ? 'Джерело параметра: [ECU] · PID заявлений блоком'
-              : 'Джерело параметра: [ECU не підтверджено] · очікуємо відповідь',
+          Text(_selected.pid == 'ATRV'
+              ? 'Джерело параметра: [ELM327] · напруга з адаптера'
+              : (widget.supportedPidBitmapValid && _selected.pid.startsWith('01')
+                  ? 'Джерело параметра: [ECU] · PID заявлений блоком'
+                  : 'Джерело параметра: [ECU не підтверджено] · очікуємо відповідь'),
             style: const TextStyle(fontSize: 10, color: Color(0xFF91A4A9))),
           if (_referenceForPid(_selected.pid) case final reference?) ...[
             const SizedBox(height: 8),
