@@ -49,16 +49,16 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     final savedEngine = prefs.getString(_enginePreferenceKey);
     if (!mounted) return;
 
-    if (savedEngine != null && _engineCodes.contains(savedEngine)) {
-      _engineCode = savedEngine;
-    }
-    if (saved != null && _isValidVin(saved)) {
-      setState(() {
+    setState(() {
+      if (savedEngine != null && _engineCodes.contains(savedEngine)) {
+        _engineCode = savedEngine;
+      }
+      if (saved != null && _isValidVin(saved)) {
         _vinController.text = saved;
         _vinMessage = 'Збережений VIN завантажено з профілю.';
         _vinSource = 'manual';
-      });
-    }
+      }
+    });
   }
 
   Future<void> _saveVin() async {
@@ -631,7 +631,6 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
               ),
               const SizedBox(height: 6),
               const Text('Код двигуна шукайте на наклейці в багажнику біля запасного колеса або на кожусі ременя ГРМ.', style: TextStyle(color: Color(0xFF91A4A9), fontSize: 11)),
-              const SizedBox(height: 12),
               const SizedBox(height: 12),
               TextField(
                 controller: _vinController,
