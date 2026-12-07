@@ -14,6 +14,10 @@ void main() {
       expect(parseObdPid('0142', '41 42 38 40'), 14.4);
       expect(parseObdPid('0110', '41 10 03 E8'), 10.0);
     });
+    test('decodes absolute manifold pressure and intake air temperature', () {
+      expect(parseObdPid('010B', '41 0B 64'), 100.0);
+      expect(parseObdPid('010F', '41 0F 50'), 40.0);
+    });
     test('decodes throttle and fuel trims', () {
       expect(parseObdPid('0111', '41 11 FF'), 100.0);
       expect(parseObdPid('0106', '41 06 80'), 0.0);
