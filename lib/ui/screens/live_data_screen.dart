@@ -40,6 +40,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   static double _rpm(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 4 : 0;
   static double _speed(List<int> b) => b.isNotEmpty ? b[0].toDouble() : 0;
   static double _map(List<int> b) => b.isNotEmpty ? b[0].toDouble() : 0;
+  static double _boostBar(List<int> b) => b.isNotEmpty ? (b[0] - 100) / 100.0 : 0;
   static double _temperature(List<int> b) => b.isNotEmpty ? (b[0] - 40).toDouble() : 0;
   static double _voltage(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 1000 : 0;
   static double _maf(List<int> b) => b.length >= 2 ? (b[0] * 256 + b[1]) / 100 : 0;
