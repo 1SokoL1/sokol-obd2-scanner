@@ -37,6 +37,8 @@ void main() {
                 });
               } else if (command == 'ATZ') {
                 client.add(ascii.encode('ELM327 v1.5\r\n>'));
+              } else if (command == '0100') {
+                client.add(ascii.encode('41 00 BE 3E B8 11\r\n>'));
               } else {
                 client.add(ascii.encode('OK\r\n>'));
               }
