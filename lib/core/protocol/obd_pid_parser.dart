@@ -5,7 +5,7 @@ double? parseObdPid(String pid, String rawResponse) {
   if (!RegExp(r'^01[0-9A-F]{2}$').hasMatch(normalizedPid)) return null;
 
   final upper = rawResponse.toUpperCase();
-  if (RegExp(r'NO DATA|UNABLE TO CONNECT|BUS INIT|STOPPED|ERROR|\?').hasMatch(upper)) {
+  if (RegExp(r'NO DATA|UNABLE TO CONNECT|STOPPED|ERROR|\?').hasMatch(upper)) {
     return null;
   }
 
