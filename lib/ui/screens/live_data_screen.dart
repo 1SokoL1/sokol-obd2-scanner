@@ -18,8 +18,9 @@ class PidDefinition {
 }
 
 class LiveDataScreen extends StatefulWidget {
-  const LiveDataScreen({super.key, required this.adapter});
+  const LiveDataScreen({super.key, required this.adapter, this.supportedPids});
   final DiagnosticAdapter adapter;
+  final Set<String>? supportedPids;
   @override
   State<LiveDataScreen> createState() => _LiveDataScreenState();
 }
@@ -47,7 +48,14 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   static double _throttle(List<int> b) => b.isNotEmpty ? b[0] * 100 / 255 : 0;
   static double _fuelTrim(List<int> b) => b.isNotEmpty ? (b[0] - 128) * 100 / 128 : 0;
 
-  PidDefinition _selected = _pids.first;
+  PidDefinition get _selectedFallback => _availablePids.isNotEmpty ? _availablePids.first : _pids.first;
+  List<PidDefinition> get _availablePids {
+    final supported = widget.supportedPids;
+    if (supported == null || supported.isEmpty) return _pids;
+    return _pids.where((item) => item.pid == 'ATRV' || supported.contains(item.pid)).toList();
+  }
+
+  late PidDefinition _selected = _selectedFallback;
   final List<FlSpot> _points = [];
   double _value = 0, _x = 0;
   bool _alive = true, _hasValue = false;
@@ -66,7 +74,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   @override
   void initState() {
     super.initState();
-    _poller = LiveDataPoller(widget.adapter);
+    _poller = LiveDataPoller(widget.adapter, supportedPids: widget.supportedPids);
     WakelockPlus.enable();
     _loadEngineCode();
     _poller.start(
@@ -267,7 +275,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
           DropdownButtonFormField<PidDefinition>(
             initialValue: _selected,
             decoration: const InputDecoration(labelText: 'Параметр'),
-            items: _pids.map((p) => DropdownMenuItem(value: p, child: Text(p.titleUa))).toList(),
+            items: _availablePids.map((p) => DropdownMenuItem(value: p, child: Text(p.titleUa))).toList(),
             onChanged: _select,
           ),
           if (_referenceForPid(_selected.pid) case final reference?) ...[
