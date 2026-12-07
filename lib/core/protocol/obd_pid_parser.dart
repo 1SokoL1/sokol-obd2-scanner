@@ -19,7 +19,7 @@ double? parseObdPid(String pid, String rawResponse) {
 
   final dataHex = clean.substring(idx + expectedHeader.length);
   const requiredBytes = <String, int>{
-    '010C': 2, '010D': 1, '0105': 1, '0142': 2,
+    '010C': 2, '010D': 1, '0105': 1, '010B': 1, '0142': 2,
     '0110': 2, '010F': 1, '0111': 1, '0106': 1, '0107': 1,
   };
   final count = requiredBytes[normalizedPid];
@@ -35,6 +35,7 @@ double? parseObdPid(String pid, String rawResponse) {
   return switch (normalizedPid) {
     '010C' => (bytes[0] * 256 + bytes[1]) / 4.0,
     '010D' => bytes[0].toDouble(),
+    '010B' => bytes[0].toDouble(),
     '0105' || '010F' => (bytes[0] - 40).toDouble(),
     '0110' => (bytes[0] * 256 + bytes[1]) / 100.0,
     '0111' => bytes[0] * 100 / 255.0,
